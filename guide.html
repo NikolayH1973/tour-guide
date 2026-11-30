@@ -53,7 +53,8 @@
   .fam:first-child { border-top: 0; }
   .fam:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
   .fam .nm { font-weight: 600; }
-  .fam .ops { font-size: .8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fam .ops { font-size: .8rem; color: var(--muted); line-height: 1.45; }
+  .fam .ops .part { color: #b45309; font-weight: 600; }   /* едут не все из семьи — оранжевым, не путать с «думают» */
   .tag { font-size: .78rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
   .tag.due { background: var(--bad-bg); color: var(--bad); } .tag.ok { background: var(--ok-bg); color: var(--ok); }
   .tag.back { background: var(--warn-bg); color: var(--warn); } .tag.maybe { background: var(--maybe-bg); color: var(--maybe); }
@@ -324,6 +325,7 @@ function renderFamilies() {
       <div class="due"><b>${money(sumDue)}</b><small>должны · ${dueF.length} сем.</small></div>
       <div class="paid"><b>${money(sumPaid)}</b><small>получено</small></div>
       <div class="maybe"><b>${maybeF.length}</b><small>думают</small></div></div>
+      ${fams.length ? `<p class="muted" style="margin:8px 0 0">Группа: ${fams.length} сем. · ${ppl(...fams.reduce((t, x) => [t[0] + x.f.adults, t[1] + x.f.children], [0, 0]))}</p>` : ""}
       ${!OPTS().length ? `<p class="warn">В этом туре нет опций за доплату. Их добавляют в конструкторе, шаг «Опции за доплату».</p>` : ""}
     </div>
     <div class="chips">
@@ -333,9 +335,13 @@ function renderFamilies() {
     ${ADDING ? addFamilyForm() : `<p class="noprint" style="margin:0 0 12px"><button type="button" class="btn" id="add-fam">+ Семья</button>
       ${fams.length > 6 ? `<input class="in" id="search" placeholder="Найти семью…" value="${esc(SEARCH)}" style="margin-top:10px">` : ""}</p>`}
     <div class="card">${list.length ? list.map(({ f, c }) => {
-      const going = DATA.signups.filter(s => s.family_id === f.id && s.status !== "no").map(s => optTitle(s.option_id) + (s.status === "maybe" ? " (думают)" : ""));
-      return `<button type="button" class="fam" data-fam="${f.id}"><span class="grow"><span class="nm">${esc(f.name)}</span> <span class="muted">${f.adults}${f.children ? "+" + f.children : ""}</span>${f.seen === false ? ' <span class="tag new">новое</span>' : ""}
-        <span class="ops" style="display:block">${esc(going.join(" · ") || "пока ни на что не записаны")}</span></span>${famTag(c)}</button>`;
+      const n = (a, c) => a + (c ? "+" + c : "");                 // «2» или «2+1»
+      const going = DATA.signups.filter(s => s.family_id === f.id && s.status !== "no")
+        .sort((x, y) => String((optById(x.option_id) || {}).date).localeCompare(String((optById(y.option_id) || {}).date)))
+        .map(s => { const part = s.adults + s.children < f.adults + f.children;
+          return `${esc(optTitle(s.option_id))} ${part ? `<span class="part">${s.adults + s.children} из ${f.adults + f.children}</span>` : n(s.adults, s.children)}${s.status === "maybe" ? " 🤔" : ""}`; });
+      return `<button type="button" class="fam" data-fam="${f.id}"><span class="grow"><span class="nm">${esc(f.name)}</span> <span class="muted">${ppl(f.adults, f.children)}</span>${f.seen === false ? ' <span class="tag new">новое</span>' : ""}
+        <span class="ops" style="display:block">${going.join(" · ") || "пока ни на что не записаны"}</span></span>${famTag(c)}</button>`;
     }).join("") : `<p class="muted">${DATA.families.length ? "Никого под этот фильтр." : "Добавьте семьи группы — по одной строке на тех, кто платит вместе."}</p>`}</div>`;
   if (ADDING) setTimeout(() => { const el = $("nf-name"); if (el) el.focus(); }, 0);
 }
