@@ -58,6 +58,7 @@
   .tag.due { background: var(--bad-bg); color: var(--bad); } .tag.ok { background: var(--ok-bg); color: var(--ok); }
   .tag.back { background: var(--warn-bg); color: var(--warn); } .tag.maybe { background: var(--maybe-bg); color: var(--maybe); }
   .tag.none { background: var(--bg); color: var(--muted); }
+  .tag.new { background: #e3ecfb; color: var(--accent); }
   /* Опции в карточке семьи */
   .opt { padding: 10px 0; border-top: 1px solid var(--line); }
   .opt:first-of-type { border-top: 0; }
@@ -235,7 +236,9 @@ async function pull() {
       db(`families?${q}&order=name`, { headers: { Prefer: "" } }),
       db(`signups?${q}`, { headers: { Prefer: "" } }),
       db(`payments?${q}&order=paid_at`, { headers: { Prefer: "" } })]);
+    const hadNew = DATA.families.some(f => f.seen === false);
     DATA = { families, signups, payments };
+    if (!hadNew && FILTER === "all" && families.some(f => f.seen === false) && !OPEN_FAM) toast("🔔 Есть новые записи от туристов");
     QUEUE.forEach(applyOp);
     OFFLINE = false; saveLocal(); render();
   } catch (e) { if (e.network) { OFFLINE = true; renderSync(); } else toast(e.message); }
@@ -311,8 +314,9 @@ async function renderTours() {
 function renderFamilies() {
   const fams = DATA.families.map(f => ({ f, c: famCalc(f) }));
   const dueF = fams.filter(x => x.c.due > 0), maybeF = fams.filter(x => x.c.maybe), backF = fams.filter(x => x.c.due < 0);
+  const newF = fams.filter(x => x.f.seen === false);         // записались сами или изменили запись, гид ещё не открывал
   const sumDue = dueF.reduce((a, x) => a + x.c.due, 0), sumPaid = fams.reduce((a, x) => a + x.c.paid, 0);
-  let list = FILTER === "due" ? dueF.sort((a, b) => b.c.due - a.c.due) : FILTER === "maybe" ? maybeF : FILTER === "back" ? backF : fams.slice().sort((a, b) => a.f.name.localeCompare(b.f.name, "ru"));
+  let list = FILTER === "new" ? newF : FILTER === "due" ? dueF.sort((a, b) => b.c.due - a.c.due) : FILTER === "maybe" ? maybeF : FILTER === "back" ? backF : fams.slice().sort((a, b) => a.f.name.localeCompare(b.f.name, "ru"));
   if (SEARCH) list = list.filter(x => x.f.name.toLowerCase().includes(SEARCH.toLowerCase()));
   const optTitle = id => (optById(id) || {}).title || id;
   $("main").innerHTML = `
@@ -323,14 +327,14 @@ function renderFamilies() {
       ${!OPTS().length ? `<p class="warn">В этом туре нет опций за доплату. Их добавляют в конструкторе, шаг «Опции за доплату».</p>` : ""}
     </div>
     <div class="chips">
-      ${[["all", "Все", fams.length], ["due", "Должны", dueF.length], ["maybe", "Думают", maybeF.length], ["back", "Вернуть", backF.length]]
-        .filter(([k, , n]) => k !== "back" || n).map(([k, l, n]) => `<button type="button" data-filter="${k}" aria-pressed="${FILTER === k}">${l} ${n}</button>`).join("")}
+      ${[["new", "🔔 Новые", newF.length], ["all", "Все", fams.length], ["due", "Должны", dueF.length], ["maybe", "Думают", maybeF.length], ["back", "Вернуть", backF.length]]
+        .filter(([k, , n]) => (k !== "back" && k !== "new") || n).map(([k, l, n]) => `<button type="button" data-filter="${k}" aria-pressed="${FILTER === k}">${l} ${n}</button>`).join("")}
     </div>
     ${ADDING ? addFamilyForm() : `<p class="noprint" style="margin:0 0 12px"><button type="button" class="btn" id="add-fam">+ Семья</button>
       ${fams.length > 6 ? `<input class="in" id="search" placeholder="Найти семью…" value="${esc(SEARCH)}" style="margin-top:10px">` : ""}</p>`}
     <div class="card">${list.length ? list.map(({ f, c }) => {
       const going = DATA.signups.filter(s => s.family_id === f.id && s.status !== "no").map(s => optTitle(s.option_id) + (s.status === "maybe" ? " (думают)" : ""));
-      return `<button type="button" class="fam" data-fam="${f.id}"><span class="grow"><span class="nm">${esc(f.name)}</span> <span class="muted">${f.adults}${f.children ? "+" + f.children : ""}</span>
+      return `<button type="button" class="fam" data-fam="${f.id}"><span class="grow"><span class="nm">${esc(f.name)}</span> <span class="muted">${f.adults}${f.children ? "+" + f.children : ""}</span>${f.seen === false ? ' <span class="tag new">новое</span>' : ""}
         <span class="ops" style="display:block">${esc(going.join(" · ") || "пока ни на что не записаны")}</span></span>${famTag(c)}</button>`;
     }).join("") : `<p class="muted">${DATA.families.length ? "Никого под этот фильтр." : "Добавьте семьи группы — по одной строке на тех, кто платит вместе."}</p>`}</div>`;
   if (ADDING) setTimeout(() => { const el = $("nf-name"); if (el) el.focus(); }, 0);
@@ -362,7 +366,8 @@ function renderFamily() {
           <div class="row" style="margin-top:12px"><button class="btn small" type="submit">Сохранить</button><button type="button" class="btn ghost small" id="ef-cancel">Отмена</button>
             <span class="grow"></span><button type="button" class="btn danger small" id="del-fam">Удалить семью</button></div></form>`
       : `<div class="row"><h2 class="grow" style="margin:0">${esc(f.name)}</h2><button type="button" class="btn ghost small" id="edit">✎ Изменить</button></div>
-         <p class="muted" style="margin:4px 0 0">${ppl(f.adults, f.children)}${f.note ? " · " + esc(f.note) : ""}</p>`}
+         <p class="muted" style="margin:4px 0 0">${ppl(f.adults, f.children)}${f.note ? " · " + esc(f.note) : ""}</p>
+         ${f.source === "tourist" || f.device ? `<p class="muted" style="margin:4px 0 0">📱 Записываются сами из приложения${f.seen === false ? " · <b>есть изменения</b>" : ""}</p>` : ""}`}
     </div>
 
     <div class="card"><h2>Опции</h2>
@@ -464,7 +469,13 @@ document.addEventListener("click", async e => {
   if (b.dataset.filter) { FILTER = b.dataset.filter; render(); return; }
   if (b.id === "add-fam") { ADDING = true; render(); return; }
   if (b.id === "cancel-fam") { ADDING = false; render(); return; }
-  if (b.dataset.fam) { OPEN_FAM = b.dataset.fam; EDIT_FAM = false; render(); scrollTo(0, 0); return; }
+  if (b.dataset.fam) {
+    OPEN_FAM = b.dataset.fam; EDIT_FAM = false;
+    const f = DATA.families.find(x => x.id === OPEN_FAM);
+    if (f && f.seen === false) upsert("families", { ...f, seen: true });   // гид увидел — «новое» снимается
+    else render();
+    scrollTo(0, 0); return;
+  }
   if (b.id === "back") { OPEN_FAM = null; render(); return; }
   if (b.id === "edit") { EDIT_FAM = true; render(); return; }
   if (b.id === "ef-cancel") { EDIT_FAM = false; render(); return; }
