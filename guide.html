@@ -54,6 +54,9 @@
   .fam:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
   .fam .nm { font-weight: 600; }
   .fam .ops { font-size: .8rem; color: var(--muted); line-height: 1.45; }
+  .calc { margin: 6px 0 0; font-size: .85rem; color: var(--muted); }
+  .calc b { color: var(--ink); }
+  .muted.small { font-size: .82rem; }
   .fam .ops .part { color: #b45309; font-weight: 600; }   /* едут не все из семьи — оранжевым, не путать с «думают» */
   .tag { font-size: .78rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
   .tag.due { background: var(--bad-bg); color: var(--bad); } .tag.ok { background: var(--ok-bg); color: var(--ok); }
@@ -156,6 +159,20 @@ const optById = id => OPTS().find(o => o.id === id);
 function priceOf(opt, a, c) {
   if (!opt || !opt.price || opt.price.adult == null) return null;
   return a * opt.price.adult + c * (opt.price.child != null ? opt.price.child : opt.price.adult);
+}
+// Прайс опции одной строкой: «взр. $15 · дет. $10» (если детской цены нет — дети по взрослой)
+function priceList(opt) {
+  if (!opt || !opt.price || opt.price.adult == null) return "";
+  const p = opt.price;
+  return p.child == null || p.child === p.adult ? `${money(p.adult)} с человека` : `взр. ${money(p.adult)} · дет. ${money(p.child)}`;
+}
+// Из чего сложилась сумма: «3 взр. × $15 + 1 дет. × $10 = $55»
+function priceCalc(opt, a, c) {
+  const v = priceOf(opt, a, c); if (v == null) return "";
+  const p = opt.price, ch = p.child != null ? p.child : p.adult, parts = [];
+  if (a) parts.push(`${a} взр. × ${money(p.adult)}`);
+  if (c) parts.push(ch ? `${c} дет. × ${money(ch)}` : `${c} дет. бесплатно`);
+  return parts.length ? `${parts.join(" + ")} = <b>${money(v)}</b>` : "";
 }
 // Счёт семьи: всё вычисляется из записей и платежей — ничего не храним отдельно
 function famCalc(f) {
@@ -381,19 +398,22 @@ function renderFamily() {
         const s = DATA.signups.find(x => x.family_id === f.id && x.option_id === o.id), st = s ? s.status : "";
         const v = s && s.status !== "no" ? priceOf(o, s.adults, s.children) : null;
         return `<div class="opt" data-opt="${esc(o.id)}">
-          <div class="row"><span class="grow"><span class="muted">${fmtD(o.date)}</span><br><span class="t">${esc(o.title)}</span></span>
+          <div class="row"><span class="grow"><span class="muted">${fmtD(o.date)}</span><br><span class="t">${esc(o.title)}</span>${priceList(o) ? `<br><span class="muted small">${priceList(o)}</span>` : ""}</span>
             <span class="muted">${v != null ? money(v) : o.price ? "" : "цена не указана"}</span></div>
           <div class="seg" role="group" aria-label="Статус записи">
             ${[["yes", "Едут"], ["maybe", "Думают"], ["no", "Нет"]].map(([k, l]) => `<button type="button" class="${k}${st === k ? " on" : ""}" data-st="${k}" aria-pressed="${st === k}">${l}</button>`).join("")}
           </div>
           ${s && s.status !== "no" ? `<div class="ppl">взрослых <input class="in num" type="number" min="0" max="30" data-pa value="${s.adults}">
-            детей <input class="in num" type="number" min="0" max="30" data-pc value="${s.children}"></div>` : ""}
+            детей <input class="in num" type="number" min="0" max="30" data-pc value="${s.children}"></div>
+            ${priceCalc(o, s.adults, s.children) ? `<p class="calc">${s.status === "maybe" ? "Если поедут: " : ""}${priceCalc(o, s.adults, s.children)}</p>` : ""}` : ""}
         </div>`;
       }).join("") : `<p class="muted">В туре нет опций за доплату.</p>`}
     </div>
 
     <div class="card"><h2>Деньги</h2>
       <div class="money">
+        ${DATA.signups.filter(s => s.family_id === f.id && s.status === "yes").map(s => ({ s, o: optById(s.option_id) })).filter(x => x.o)
+          .map(({ s, o }) => `<span class="muted small">${esc(o.title)} · ${ppl(s.adults, s.children)}</span><span class="muted small">${priceOf(o, s.adults, s.children) == null ? "нет цены" : money(priceOf(o, s.adults, s.children))}</span>`).join("")}
         <span>Записаны на</span><span>${money(c.total)}</span>
         <span>Получено</span><span>${money(c.paid)}</span>
         <span class="big ${c.due > 0 ? "due" : c.due < 0 ? "back" : "ok"}">${c.due > 0 ? "Должны ещё" : c.due < 0 ? "Вернуть" : "Всё оплачено"}</span>
@@ -426,7 +446,7 @@ function renderOptions() {
     const fam = id => DATA.families.find(f => f.id === id) || { name: "?" };
     return `<details class="card ocard"${opts.length === 1 ? " open" : ""}><summary>
       <span class="muted">${fmtD(o.date)}</span>
-      <div class="row"><b class="grow">${esc(o.title)}</b><span class="tag ${a + ch ? "ok" : "none"}">${a + ch} чел.</span></div>
+      <div class="row"><b class="grow">${esc(o.title)}${priceList(o) ? `<br><span class="muted small" style="font-weight:400">${priceList(o)}</span>` : ""}</b><span class="tag ${a + ch ? "ok" : "none"}">${a + ch} чел.</span></div>
       <div class="muted">${a} взр.${ch ? " + " + ch + " дет." : ""} · ${yes.length} сем.${maybe.length ? ` · <span style="color:var(--maybe)">думают ${maybe.length}</span>` : ""}${o.price ? ` · собрать ${money(sum)}` : " · цена не указана"}</div>
       </summary>
       ${yes.map(s => { const f = fam(s.family_id), c = famCalc(f);
