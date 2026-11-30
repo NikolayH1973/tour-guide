@@ -135,7 +135,14 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 .cloud-err { color: var(--err); margin: 8px 0 0; }
 .tour-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
 .tour-row:first-child { border-top: 0; }
-.tour-row.current { background: #f3f7fd; margin: 0 -16px; padding: 10px 16px; }
+.tour-row.current { background: #e9f0fd; margin: 4px -16px; padding: 12px 16px 12px 12px; border-left: 4px solid var(--accent, #0b3d91); border-radius: 0 10px 10px 0; border-top-color: transparent; }
+.tour-row.current + .tour-row { border-top-color: transparent; }
+.cur-tag { display: inline-block; margin-left: 6px; font-size: .72rem; font-weight: 700; color: #fff; background: var(--accent, #0b3d91); border-radius: 999px; padding: 2px 8px; vertical-align: 2px; }
+/* полоса «Сейчас редактируете» над шагами */
+.edit-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #e9f0fd; border: 1px solid #c9d8f5; border-radius: 12px; padding: 12px 16px; margin: 0 0 14px; }
+.edit-banner b { font-size: 1.05rem; }
+.edit-banner .st { font-size: .8rem; font-weight: 600; border-radius: 999px; padding: 2px 9px; background: #fff; }
+.edit-banner .st.pub { color: #17693a; } .edit-banner .st.draft { color: #6b7280; } .edit-banner .st.dirty { color: #8a5a00; background: #fff3dc; }
 .tour-t { font-weight: 700; flex: 1 1 220px; }
 .tour-t small { display: block; font-weight: 400; color: var(--muted); }
 .st-chip { font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); }
@@ -186,6 +193,7 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
     <div id="tours" hidden></div>
   </section>
 
+  <div class="edit-banner" id="edit-banner" hidden></div>
   <section class="card step" id="step-text">
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">1</span><span class="step-t">Текст программы</span><span class="step-s" id="st-text"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
@@ -936,7 +944,9 @@ const TZ_BY_CITY = {
   "стамбул": "Europe/Istanbul", "анталья": "Europe/Istanbul", "афины": "Europe/Athens", "ларнака": "Asia/Nicosia",
   "франкфурт": "Europe/Berlin", "мюнхен": "Europe/Berlin", "берлин": "Europe/Berlin", "вена": "Europe/Vienna",
   "варшава": "Europe/Warsaw", "прага": "Europe/Prague", "будапешт": "Europe/Budapest", "рим": "Europe/Rome",
-  "милан": "Europe/Rome", "париж": "Europe/Paris", "амстердам": "Europe/Amsterdam", "лондон": "Europe/London",
+  "милан": "Europe/Rome", "катания": "Europe/Rome", "палермо": "Europe/Rome", "неаполь": "Europe/Rome", "венеция": "Europe/Rome",
+  "флоренция": "Europe/Rome", "болонья": "Europe/Rome", "бари": "Europe/Rome", "пиза": "Europe/Rome", "верона": "Europe/Rome", "турин": "Europe/Rome", "генуя": "Europe/Rome",
+  "париж": "Europe/Paris", "амстердам": "Europe/Amsterdam", "лондон": "Europe/London",
   "мадрид": "Europe/Madrid", "барселона": "Europe/Madrid", "лиссабон": "Europe/Lisbon", "цюрих": "Europe/Zurich",
   "аддис-абеба": "Africa/Addis_Ababa", "ташкент": "Asia/Tashkent", "бангкок": "Asia/Bangkok", "сингапур": "Asia/Singapore",
   "хошимин": "Asia/Ho_Chi_Minh", "ханой": "Asia/Ho_Chi_Minh", "токио": "Asia/Tokyo", "сеул": "Asia/Seoul",
@@ -1393,7 +1403,7 @@ function builderState() {
 function saveNow() {
   const state = builderState(), json = JSON.stringify(state);
   try { localStorage.setItem(SAVE_KEY, json); } catch {}
-  markDirty(json);
+  markDirty(json); renderEditBanner();
   updateStatus(); refreshDayTags();
 }
 document.addEventListener("input", saveSoon);
@@ -1581,7 +1591,7 @@ async function saveToDb() {
     else res = await db("tours", { method: "POST", body: JSON.stringify({ ...row, slug: makeSlug(T), status: "draft" }) });
     if (!res || !res.length) throw new Error("Тур не найден в базе — возможно, его удалили. Сохраните как новый: «Начать новый тур» не нужен, просто повторите.");
     const t = res[0];
-    setCurrent({ id: t.id, slug: t.slug, status: t.status, savedJson: json, savedAt: t.updated_at });
+    setCurrent({ id: t.id, slug: t.slug, status: t.status, title: T.title || "", savedJson: json, savedAt: t.updated_at });
     DIRTY = false; renderDbBar(); loadTours();
     return t;
   } catch (e) {
@@ -1605,11 +1615,11 @@ async function openTour(id) {
   if (DIRTY && !confirm("В текущем туре есть несохранённые изменения. Открыть другой тур без сохранения?")) return;
   if (!DIRTY && !CURRENT && parsed && parsed.days.length && !confirm("Текущий тур не сохранён в базе. Открыть другой тур? Текущий пропадёт из формы.")) return;
   try {
-    const [t] = await db(`tours?id=eq.${id}&select=id,slug,status,builder,updated_at`);
+    const [t] = await db(`tours?id=eq.${id}&select=id,slug,status,builder,updated_at,title:data->>title`);
     if (!t || !t.builder) throw new Error("У этого тура нет данных конструктора — открыть для правки нельзя.");
     const json = JSON.stringify(t.builder);
     localStorage.setItem(SAVE_KEY, json);
-    localStorage.setItem(CUR_KEY, JSON.stringify({ id: t.id, slug: t.slug, status: t.status, savedJson: json, savedAt: t.updated_at }));
+    localStorage.setItem(CUR_KEY, JSON.stringify({ id: t.id, slug: t.slug, status: t.status, title: t.title || "", savedJson: json, savedAt: t.updated_at }));
     location.reload();
   } catch (e) { alertBox(e.message); }
 }
@@ -1652,7 +1662,7 @@ async function loadTours() {
     const me = myId(), list = all.filter(t => t.owner === me), asGuide = all.filter(t => t.owner !== me);
     $("tours").innerHTML = (list.length ? list.map(t => `
       <div class="tour-row${CURRENT && CURRENT.id === t.id ? " current" : ""}" data-id="${t.id}">
-        <span class="tour-t">${esc(t.title || "Без названия")}<small>${t.start ? fmtDate(t.start) : ""}${t.end ? " – " + fmtDate(t.end) : ""}${CURRENT && CURRENT.id === t.id ? " · открыт сейчас" : ""}</small></span>
+        <span class="tour-t">${esc(t.title || "Без названия")}${CURRENT && CURRENT.id === t.id ? `<span class="cur-tag">редактируете</span>` : ""}<small>${t.start ? fmtDate(t.start) : ""}${t.end ? " – " + fmtDate(t.end) : ""}</small></span>
         <span class="st-chip ${t.status}">${STATUS_RU[t.status] || t.status}</span>
         <button type="button" class="ghost" data-open-tour="${t.id}">Открыть</button>
         <button type="button" class="ghost" data-dup-tour="${t.id}">Дублировать</button>
@@ -1667,7 +1677,18 @@ async function loadTours() {
         <a class="btnlink" href="guide.html?tour=${t.id}">Список гида</a></div>`).join("") : "");
   } catch (e) { $("tours").innerHTML = `<p class="cloud-err">${esc(e.message)}</p>`; }
 }
+function renderEditBanner() {
+  const el = $("edit-banner"); if (!el) return;
+  const title = val("f-title") || (CURRENT && CURRENT.title) || "";
+  if (!CURRENT && !title) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<span>Сейчас редактируете:</span> <b>«${esc(title || "Без названия")}»</b>`
+    + (!CURRENT ? `<span class="st draft">новый, ещё не в базе</span>`
+      : `<span class="st ${CURRENT.status === "published" ? "pub" : "draft"}">${STATUS_RU[CURRENT.status]}</span>`)
+    + (DIRTY && CURRENT ? `<span class="st dirty">есть несохранённые изменения</span>` : "");
+}
 function renderDbBar() {
+  renderEditBanner();
   const logged = !!SESSION;
   $("db-save").hidden = !logged;
   $("db-pub").hidden = !logged || !CURRENT;
