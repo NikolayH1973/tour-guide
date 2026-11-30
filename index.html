@@ -393,24 +393,24 @@ a.pill.opt { text-decoration: none; white-space: nowrap; }
 .tm-bar select option { color: #000; }
 .tm-bar [aria-pressed="true"] { background: #fff; color: #1d2433; font-weight: 700; }
 /* Запись туриста на опции */
-.su { border: 2px solid var(--line); border-radius: 14px; padding: 14px; margin: 12px 0 16px; background: var(--surface); }
-.su h4 { margin: 0 0 4px; font-size: 1.05rem; }
-.su-l { display: block; font-size: .85rem; color: var(--muted); margin: 10px 0 0; }
+.su-sum { display: flex; flex-direction: column; gap: 2px; border: 2px solid #1e7a46; border-radius: 12px; padding: 10px 12px; margin: 10px 0 14px; }
+.su-wait { color: #9a5b00; }
+.su-badge { display: inline-block; font-size: .78rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
+.su-badge.yes { background: #e6f4ec; color: #1e7a46; } .su-badge.maybe { background: #efe9fb; color: #6b4bb5; }
+.su-o { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.su-l { display: block; font-size: .85rem; color: var(--muted); margin: 8px 0 0; }
 .su-in { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: var(--ink); background: var(--surface); min-height: 44px; }
-.su-ppl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.su-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
-.su-opt:first-of-type { margin-top: 10px; }
-.su-opt b { display: block; }
-.su-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; flex: none; }
-.su-seg button { border: 0; background: var(--surface); color: var(--ink); padding: 8px 14px; min-height: 44px; font: inherit; font-size: .9rem; cursor: pointer; }
-.su-seg button + button { border-left: 1px solid var(--line); }
-.su-seg button.on.yes { background: #1e7a46; color: #fff; } .su-seg button.on.maybe { background: #6b4bb5; color: #fff; }
-.su-total { font-weight: 700; margin: 10px 0 4px; min-height: 1.2em; }
-.su-match { background: #fff3dc; color: #6a3f00; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.su-ppl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.su-done { background: #e6f4ec; color: #1e5c37; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.su-done.just { animation: su-pop .5s ease-out; }
+@keyframes su-pop { from { transform: scale(.97); box-shadow: 0 0 0 4px rgba(30,122,70,.35); } to { transform: none; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .su-done.just { animation: none; } }
+.su-link { all: unset; color: var(--accent, #2f6fd6); text-decoration: underline; cursor: pointer; }
+.su-alt { margin: 8px 0 0; } .su-maybe-t { color: #6b4bb5; margin: 0 0 8px; }
+.su-match { background: #fff3dc; color: #6a3f00; border-radius: 10px; padding: 10px 12px; }
 .su-match p { margin: 0 0 8px; }
 .su-err { color: #b42318; margin: 6px 0; }
-.su-st { font-weight: 700; margin: 4px 0 8px; } .su-st.ok { color: #1e7a46; } .su-st.wait { color: #9a5b00; }
-.su-list { padding-left: 4px; list-style: none; margin: 6px 0; } .su-list li { padding: 3px 0; }
+.su-note { margin: 10px 0 0; }
 /* Маршрут перелёта */
 details.flroute { flex-shrink: 0; }   /* в колонке .stack <details> иначе сжимается до высоты заголовка, и содержимое наезжает на соседей */
 details.flroute > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-height: 44px; }

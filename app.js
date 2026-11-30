@@ -153,18 +153,23 @@ const signupBtn = (text, cls) => TOUR.signupForm ? `<a class="btn ${cls}" href="
 
 /* =========================================================
    ЗАПИСЬ ТУРИСТА НА ОПЦИИ (только для туров из базы, ссылка ?t=…)
-   Турист не входит в систему. Пишет и читает через функции базы tourist_submit / tourist_get
-   (supabase/004_tourist_signup.sql): они отдают ТОЛЬКО его семью.
-   Свою семью приложение узнаёт по случайному коду устройства, который само придумало
-   и хранит в браузере (не номер телефона и не модель).
-   Запись автоматическая: отправил — гид сразу видит её в своём списке с пометкой «новое».
+   Логика «одна опция — одна запись»: турист читает описание опции и прямо в её карточке
+   нажимает «Записаться». Кто едет (фамилия, взрослые, дети) спрашиваем один раз и запоминаем.
+   Турист не входит в систему: пишет и читает через функции базы tourist_submit / tourist_get
+   (supabase/004_tourist_signup.sql), которые отдают ТОЛЬКО его семью. Свою семью приложение
+   узнаёт по случайному коду устройства в браузере (не номер телефона и не модель).
    ========================================================= */
 const SU_ON = typeof T_SLUG !== "undefined" && !!T_SLUG && !TOUR.signupForm;
 const SU_KEY = "su:" + (SU_ON ? T_SLUG : "");
-let SU = store.get(SU_KEY, null) || { draft: { name: "", adults: 2, children: 0, picks: {} }, server: null, pending: null };
-let SU_EDIT = false, SU_MATCH = null, SU_BUSY = false, SU_ERR = "";
+let SU = store.get(SU_KEY, null) || {};
+SU.draft = SU.draft || { name: "", adults: 2, children: 0, picks: {} };
+// старый формат отметок («o1": "yes») → { status, adults, children }
+Object.keys(SU.draft.picks || {}).forEach(k => { const v = SU.draft.picks[k]; if (typeof v === "string") SU.draft.picks[k] = { status: v, adults: SU.draft.adults, children: SU.draft.children }; });
+SU.server = SU.server || null; SU.pending = SU.pending || null;
+let SU_WHO = null, SU_EDIT = null, SU_MATCH = null, SU_BUSY = null, SU_ERR = {}, SU_JUST = null;   // всё — по id опции
 const suSave = () => store.set(SU_KEY, SU);
 const suPpl = (ad, ch) => ch ? tx("suPplK", ad, ch) : tx("suPpl", ad);
+const suKnown = () => !!(SU.draft.name || "").trim();                 // уже знаем, кто едет
 function deviceId() {
   let d = store.get("deviceId", null);
   if (!d || !/^[a-f0-9-]{20,40}$/.test(d)) {
@@ -179,138 +184,151 @@ async function suRpc(fn, body) {
   if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { server: true });
   return r.json();
 }
-// Цена записи: взрослые × цена + дети × детская (если детской нет — взрослая)
 const suPrice = (o, a, c) => !o || !o.price || o.price.adult == null ? null : a * o.price.adult + c * (o.price.child != null ? o.price.child : o.price.adult);
 const suMoney = n => optSym() + (Math.round(n * 100) / 100).toLocaleString("ru-RU");
-// Что показать в «Ваша запись»: ответ базы, а если запись ещё не ушла (нет сети) — черновик
-function suView() {
-  if (SU.pending) {
-    const dr = SU.draft;
-    return { family: { name: dr.name, adults: dr.adults, children: dr.children }, paid: (SU.server && SU.server.paid) || 0,
-             signups: Object.entries(dr.picks).map(([option_id, status]) => ({ option_id, status, adults: dr.adults, children: dr.children })) };
-  }
-  return SU.server && SU.server.family ? SU.server : null;
-}
-function suHtml() {
-  if (!SU_ON || !TOUR.options.length) return "";
-  const v = suView(), g = TOUR.guide || {};
-  const help = g.phone ? `<p class="small muted">${tx("suLost")} <a href="${waHref(g.phone)}?text=${encodeURIComponent(tx("suLostMsg", (g.name || "").split(" ")[0], (v && v.family.name) || SU.draft.name || ""))}" target="_blank" rel="noopener">${tx("suLostBtn")}</a></p>` : "";
-  if (v && !SU_EDIT) {
-    let due = 0;
-    const lines = v.signups.map(s => {
-      const o = TOUR.options.find(x => x.id === s.option_id); if (!o) return "";
-      const p = suPrice(o, s.adults, s.children);
-      if (s.status === "yes" && p != null) due += p;
-      return `<li>${s.status === "yes" ? "✅" : "🤔"} ${esc(o.title)} — ${tx(s.status === "yes" ? "suGo" : "suMaybe").toLowerCase()}${s.status === "yes" && p != null ? ` · ${suMoney(p)}` : ""}</li>`;
-    }).join("");
-    const left = due - (v.paid || 0);
-    return `<div class="su" id="su-box">
-      <h4>${tx("suMine")}</h4>
-      <p class="su-st ${SU.pending ? "wait" : "ok"}">${tx(SU.pending ? "suPending" : "suOk")}</p>
-      <p><b>${esc(v.family.name)}</b> · ${suPpl(v.family.adults, v.family.children)}</p>
-      ${lines ? `<ul class="su-list">${lines}</ul>` : `<p class="small muted">${tx("suNone")}</p>`}
-      ${due ? `<p>${tx("suDue", suMoney(due))}${v.paid ? ` · ${tx("suPaid", suMoney(v.paid))} · <b>${left > 0 ? tx("suLeft", suMoney(left)) : tx("suAllPaid")}</b>` : ""}</p>` : ""}
-      <p class="small muted">${tx("suHowPay")}</p>
-      <button type="button" class="btn ghost" data-su="edit">${tx("suEdit")}</button>
-      ${help}
-    </div>`;
-  }
-  const dr = SU.draft;
-  let total = 0;
-  const rows = TOUR.options.map(o => {
-    const st = dr.picks[o.id] || "";
-    if (st === "yes") { const p = suPrice(o, dr.adults, dr.children); if (p) total += p; }
-    return `<div class="su-opt">
-      <div><span class="eyebrow">${wday(o.date)}, ${fmt(o.date)}</span><b>${esc(o.title)}</b>${optPrice(o) ? ` <span class="small muted">${esc(optPrice(o))}</span>` : ""}</div>
-      <div class="su-seg" role="group" aria-label="${esc(o.title)}">
-        <button type="button" data-su-pick="${esc(o.id)}" data-v="yes" class="${st === "yes" ? "on yes" : ""}" aria-pressed="${st === "yes"}">${tx("suGo")}</button>
-        <button type="button" data-su-pick="${esc(o.id)}" data-v="maybe" class="${st === "maybe" ? "on maybe" : ""}" aria-pressed="${st === "maybe"}">${tx("suMaybe")}</button>
-      </div></div>`;
-  }).join("");
-  return `<div class="su" id="su-box">
-    <h4>${tx("suTitle")}</h4>
-    <p class="small muted">${tx("suIntro")}</p>
-    <label class="su-l">${tx("suName")}<input class="su-in" data-su-f="name" value="${esc(dr.name)}" maxlength="80" autocomplete="family-name"></label>
-    <div class="su-ppl">
-      <label class="su-l">${tx("suAdults")}<input class="su-in" data-su-f="adults" type="number" min="0" max="30" value="${dr.adults}"></label>
-      <label class="su-l">${tx("suKids", TOUR.currency.childAge || 12)}<input class="su-in" data-su-f="children" type="number" min="0" max="30" value="${dr.children}"></label>
-    </div>
-    ${rows}
-    <p class="su-total" id="su-total">${total ? tx("suTotal", suMoney(total)) : ""}</p>
-    ${SU_MATCH ? `<div class="su-match"><p>${tx("suMatch", esc(SU_MATCH.name), suPpl(SU_MATCH.adults, SU_MATCH.children))}</p>
-      <div class="btn-row"><button type="button" class="btn" data-su="claim">${tx("suYesUs")}</button><button type="button" class="btn ghost" data-su="new">${tx("suNotUs")}</button></div></div>` : ""}
-    ${SU_ERR ? `<p class="su-err">${esc(SU_ERR)}</p>` : ""}
-    <button type="button" class="btn go-btn" data-su="send"${SU_BUSY ? " disabled" : ""}>${tx(SU_BUSY ? "suSending" : "suSend")}</button>
-    <p class="small muted">${tx("suNote")}</p>
-    ${SU_EDIT ? `<button type="button" class="btn ghost" data-su="cancel">${tx("suCancel")}</button>` : ""}
-    ${help}
+const suPick = id => SU.draft.picks[id] || null;                       // { status, adults, children } или null
+// Сводка вверху раздела: на что записаны и сколько к оплате
+function suSumHtml() {
+  if (!SU_ON) return "";
+  const picks = Object.entries(SU.draft.picks).filter(([id]) => TOUR.options.some(o => o.id === id));
+  const yes = picks.filter(([, p]) => p.status === "yes");
+  if (!picks.length && !SU.pending) return `<div id="su-sum"></div>`;
+  const due = yes.reduce((n, [id, p]) => n + (suPrice(TOUR.options.find(o => o.id === id), p.adults, p.children) || 0), 0);
+  const paid = (SU.server && SU.server.paid) || 0, left = due - paid;
+  return `<div class="su-sum" id="su-sum">
+    <b>${yes.length ? tx("suSum", yes.length, plural(yes.length, tx("suOpt1"), tx("suOpt2"), tx("suOpt5"))) + (due ? " · " + tx("suDue", suMoney(due)) : "")
+       : tx("suSumMaybe", picks.length, plural(picks.length, tx("suOptP1"), tx("suOptP2"), tx("suOptP5")))}</b>
+    ${paid ? `<span class="small">${tx("suPaid", suMoney(paid))} · ${left > 0 ? tx("suLeft", suMoney(left)) : tx("suAllPaid")}</span>` : ""}
+    <span class="small ${SU.pending ? "su-wait" : "muted"}">${SU.pending ? tx("suPending") : suKnown() ? tx("suWho", esc(SU.draft.name), suPpl(SU.draft.adults, SU.draft.children)) : ""}</span>
   </div>`;
 }
-const suRender = () => { const b = $("#su-box"); if (b) b.outerHTML = suHtml(); };
-function suTotal() {
-  const dr = SU.draft; let t = 0;
-  TOUR.options.forEach(o => { if (dr.picks[o.id] === "yes") { const p = suPrice(o, dr.adults, dr.children); if (p) t += p; } });
-  const el = $("#su-total"); if (el) el.textContent = t ? tx("suTotal", suMoney(t)) : "";
+// Пометка в свёрнутой карточке опции
+const suBadge = id => { const p = suPick(id); return !SU_ON || !p ? "" : p.status === "yes" ? `<span class="su-badge yes">${tx("suBadgeYes")}</span>` : `<span class="su-badge maybe">${tx("suBadgeMaybe")}</span>`; };
+// Блок записи внизу раскрытой карточки опции
+function suOptHtml(o) {
+  if (!SU_ON) return "";
+  const p = suPick(o.id), dr = SU.draft, busy = SU_BUSY === o.id, err = SU_ERR[o.id];
+  const g = TOUR.guide || {};
+  const errHtml = err ? `<p class="su-err">${esc(err)}</p>` : "";
+  const people = (a, c, attrs = "") => `<div class="su-ppl">
+      <label class="su-l">${tx("suAdults")}<input class="su-in" type="number" min="0" max="30" value="${a}" data-su-n="adults" ${attrs}></label>
+      <label class="su-l">${tx("suKids", TOUR.currency.childAge || 12)}<input class="su-in" type="number" min="0" max="30" value="${c}" data-su-n="children" ${attrs}></label></div>`;
+  let body;
+  if (SU_MATCH && SU_MATCH.opt === o.id) {
+    body = `<div class="su-match"><p>${tx("suMatch", esc(SU_MATCH.name), suPpl(SU_MATCH.adults, SU_MATCH.children))}</p>
+      <div class="btn-row"><button type="button" class="btn" data-su-act="claim" data-o="${esc(o.id)}">${tx("suYesUs")}</button>
+      <button type="button" class="btn ghost" data-su-act="new" data-o="${esc(o.id)}">${tx("suNotUs")}</button></div></div>`;
+  } else if (!suKnown() || SU_WHO === o.id) {
+    // первый раз: кто едет — спрашиваем один раз
+    const pr = suPrice(o, dr.adults, dr.children);
+    body = `<p class="small muted">${tx("suWhoAsk")}</p>
+      <label class="su-l">${tx("suName")}<input class="su-in" data-su-f="name" value="${esc(dr.name)}" maxlength="80" autocomplete="family-name"></label>
+      ${people(dr.adults, dr.children, 'data-su-fam="1"')}${errHtml}
+      <button type="button" class="btn go-btn" data-su-act="join" data-o="${esc(o.id)}"${busy ? " disabled" : ""}>${busy ? tx("suSending") : tx("suJoinFull", esc(o.title)) + (pr != null ? " · " + suMoney(pr) : "")}</button>`;
+  } else if (p && p.status === "yes" && SU_EDIT !== o.id) {
+    const pr = suPrice(o, p.adults, p.children);
+    body = `<div class="su-done${SU_JUST === o.id ? " just" : ""}">
+        <b>${tx("suJoined", esc(o.title))}</b>
+        <span class="small">${suPpl(p.adults, p.children)}${pr != null ? " · " + suMoney(pr) : ""} · ${SU.pending ? tx("suPendingShort") : tx("suGot")}</span></div>
+      ${errHtml}
+      <div class="btn-row"><button type="button" class="btn ghost" data-su-act="edit" data-o="${esc(o.id)}">${tx("suChange")}</button>
+      <button type="button" class="btn ghost" data-su-act="drop" data-o="${esc(o.id)}">${tx("suDrop")}</button></div>`;
+  } else if (SU_EDIT === o.id) {
+    // сколько человек из семьи едет на ЭТУ опцию (может быть меньше, чем вся семья)
+    body = `<p class="small muted">${tx("suEditAsk")}</p>${people(p ? p.adults : dr.adults, p ? p.children : dr.children, `data-su-o="${esc(o.id)}"`)}${errHtml}
+      <div class="btn-row"><button type="button" class="btn" data-su-act="save" data-o="${esc(o.id)}"${busy ? " disabled" : ""}>${busy ? tx("suSending") : tx("suSave")}</button>
+      <button type="button" class="btn ghost" data-su-act="cancel" data-o="${esc(o.id)}">${tx("suCancel")}</button></div>`;
+  } else {
+    const pr = suPrice(o, dr.adults, dr.children);
+    body = `${p && p.status === "maybe" ? `<p class="small su-maybe-t">${tx("suMaybeOn")}</p>` : ""}${errHtml}
+      <button type="button" class="btn go-btn" data-su-act="join" data-o="${esc(o.id)}"${busy ? " disabled" : ""}>${busy ? tx("suSending") : tx("suJoin") + (pr != null ? " · " + suMoney(pr) : "")}</button>
+      <p class="small su-alt muted">${tx("suFor", suPpl(dr.adults, dr.children))} · <button type="button" class="su-link" data-su-act="who" data-o="${esc(o.id)}">${tx("suChange").toLowerCase()}</button></p>
+      <p class="small su-alt">${p && p.status === "maybe"
+        ? `<button type="button" class="su-link" data-su-act="drop" data-o="${esc(o.id)}">${tx("suMaybeOff")}</button>`
+        : `<button type="button" class="su-link" data-su-act="maybe" data-o="${esc(o.id)}">${tx("suMaybeAsk")}</button>`}</p>`;
+  }
+  return `<div class="su-o" id="suo-${esc(o.id)}">${body}
+    <p class="small muted su-note">${tx("suNote")}${g.phone ? ` <a href="${waHref(g.phone)}?text=${encodeURIComponent(tx("suLostMsg", (g.name || "").split(" ")[0], dr.name || ""))}" target="_blank" rel="noopener">${tx("suLostBtn")}</a>` : ""}</p></div>`;
 }
-async function suSend(claim = null, isNew = false) {
+// Перерисовать только записи (карточки остаются раскрытыми, ввод не теряется)
+function suRefresh() {
+  const s = $("#su-sum"); if (s) s.outerHTML = suSumHtml();
+  TOUR.options.forEach(o => {
+    const b = $("#suo-" + o.id); if (b) b.outerHTML = suOptHtml(o);
+    const bd = $("#sub-" + o.id); if (bd) bd.innerHTML = suBadge(o.id);
+  });
+}
+async function suSend(optId, claim = null, isNew = false) {
   const dr = SU.draft;
-  SU_ERR = "";
-  if (!dr.name.trim()) { SU_ERR = tx("suErrName"); return suRender(); }
-  if (dr.adults + dr.children < 1) { SU_ERR = tx("suErrPpl"); return suRender(); }
-  SU_BUSY = true; suRender();
+  SU_ERR = {};
+  if (!dr.name.trim()) { SU_ERR[optId] = tx("suErrName"); return suRefresh(); }
+  if (dr.adults + dr.children < 1) { SU_ERR[optId] = tx("suErrPpl"); return suRefresh(); }
+  SU_BUSY = optId; suRefresh();
   try {
     const res = await suRpc("tourist_submit", { p_slug: T_SLUG, p_device: deviceId(), p_name: dr.name.trim(), p_adults: dr.adults, p_children: dr.children,
-      p_signups: Object.entries(dr.picks).map(([option_id, status]) => ({ option_id, status })), p_claim: claim, p_new: isNew });
-    if (res.match) { SU_MATCH = res.match; SU.pending = null; }
-    else if (res.error) { SU_ERR = tx(res.error === "tour_not_found" ? "suErrTour" : res.error === "claim_failed" ? "suErrClaim" : "suErrData"); }
-    else { SU.server = res; SU.pending = null; SU_MATCH = null; SU_EDIT = false; }
+      p_signups: Object.entries(dr.picks).map(([option_id, p]) => ({ option_id, status: p.status, adults: p.adults, children: p.children })), p_claim: claim, p_new: isNew });
+    if (res.match) { SU_MATCH = { ...res.match, opt: optId }; }
+    else if (res.error) { SU_ERR[optId] = tx(res.error === "tour_not_found" ? "suErrTour" : res.error === "claim_failed" ? "suErrClaim" : "suErrData"); }
+    else { suApply(res); SU.pending = null; SU_MATCH = null; SU_WHO = null; SU_EDIT = null; SU_JUST = optId; }
   } catch (e) {
-    if (e.server) SU_ERR = tx("suErrData");
-    else { SU.pending = { claim, isNew }; SU_EDIT = false; SU_MATCH = null; }      // нет сети — отправим сами, когда появится
-  } finally { SU_BUSY = false; suSave(); suRender(); }
+    if (e.server) SU_ERR[optId] = tx("suErrData");
+    else { SU.pending = { opt: optId, claim, isNew }; SU_WHO = null; SU_EDIT = null; SU_MATCH = null; SU_JUST = optId; }   // нет сети — отправим сами
+  } finally { SU_BUSY = null; suSave(); suRefresh(); }
 }
-// При открытии приложения: досылаем неотправленное или берём свежее из базы (гид мог что-то поменять)
+// Ответ базы → то, что видит турист (гид мог поменять: отменить запись, исправить число людей, отметить оплату)
+function suApply(res) {
+  SU.server = res.family ? res : null;
+  if (res.family) SU.draft = { name: res.family.name, adults: res.family.adults, children: res.family.children,
+    picks: Object.fromEntries((res.signups || []).map(s => [s.option_id, { status: s.status, adults: s.adults, children: s.children }])) };
+}
 async function suSync() {
   if (!SU_ON) return;
-  if (SU.pending) return suSend(SU.pending.claim, SU.pending.isNew);
+  if (SU.pending) return suSend(SU.pending.opt, SU.pending.claim, SU.pending.isNew);
   try {
     const res = await suRpc("tourist_get", { p_slug: T_SLUG, p_device: deviceId() });
-    if (res.error) return;
-    SU.server = res.family ? res : null;
-    if (res.family && !SU_EDIT) SU.draft = { name: res.family.name, adults: res.family.adults, children: res.family.children,
-      picks: Object.fromEntries((res.signups || []).map(s => [s.option_id, s.status])) };
-    suSave(); suRender();
+    if (res.error || SU_BUSY || SU_WHO || SU_EDIT) return;
+    if (res.family || SU.server) { suApply(res); suSave(); suRefresh(); }
   } catch {}
 }
 if (SU_ON) {
   document.addEventListener("click", e => {
-    const b = e.target.closest("[data-su], [data-su-pick], [data-su-quick]"); if (!b) return;
-    if (b.dataset.suPick) {                       // Едем / Думаем; повторное нажатие — снять отметку
-      const id = b.dataset.suPick, v = b.dataset.v;
-      SU.draft.picks[id] === v ? delete SU.draft.picks[id] : (SU.draft.picks[id] = v);
-      suSave(); suRender(); return;
+    const b = e.target.closest("[data-su-act]"); if (!b) return;
+    const id = b.dataset.o, act = b.dataset.suAct, dr = SU.draft;
+    SU_ERR = {}; SU_JUST = null;
+    if (act === "join") {
+      // кнопка стоит под формой «кто едет» (первый раз) — проверяем, что её заполнили
+      if (!dr.name.trim()) { SU_WHO = id; SU_ERR[id] = tx("suErrName"); return suRefresh(); }
+      if (dr.adults + dr.children < 1) { SU_WHO = id; SU_ERR[id] = tx("suErrPpl"); return suRefresh(); }
+      dr.picks[id] = { status: "yes", adults: dr.adults, children: dr.children };
+      return suSend(id);
     }
-    if (b.dataset.suQuick) {                      // «Записаться» в карточке опции — к форме, с этой опцией
-      SU_EDIT = !!suView(); SU.draft.picks[b.dataset.suQuick] = SU.draft.picks[b.dataset.suQuick] || "yes"; suSave(); suRender();
-      const box = $("#su-box"); if (box) box.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
+    if (act === "maybe") { dr.picks[id] = { status: "maybe", adults: dr.adults, children: dr.children }; return suSend(id); }
+    if (act === "drop") {
+      if (suPick(id) && suPick(id).status === "yes" && !confirm(tx("suDropAsk", (TOUR.options.find(o => o.id === id) || {}).title || ""))) return;
+      delete dr.picks[id]; return suSend(id);
     }
-    const a = b.dataset.su;
-    if (a === "send") suSend();
-    else if (a === "claim") {                     // «это мы»: берём состав семьи, который вписал гид
-      SU.draft.adults = SU_MATCH.adults; SU.draft.children = SU_MATCH.children; suSend(SU_MATCH.id, false);
+    if (act === "who") { SU_WHO = id; return suRefresh(); }
+    if (act === "edit") { SU_EDIT = id; return suRefresh(); }
+    if (act === "cancel") { SU_EDIT = null; return suRefresh(); }
+    if (act === "save") {
+      const box = b.closest(".su-o"), a = +box.querySelector('[data-su-n="adults"]').value || 0, c = +box.querySelector('[data-su-n="children"]').value || 0;
+      if (a + c < 1) { SU_ERR[id] = tx("suErrPpl"); return suRefresh(); }
+      dr.picks[id] = { ...(dr.picks[id] || { status: "yes" }), adults: a, children: c };
+      return suSend(id);
     }
-    else if (a === "new") suSend(null, true);
-    else if (a === "edit") { SU_EDIT = true; suRender(); }
-    else if (a === "cancel") { SU_EDIT = false; SU_ERR = ""; SU_MATCH = null; suRender(); }
+    if (act === "claim") { dr.adults = SU_MATCH.adults; dr.children = SU_MATCH.children;
+      Object.values(dr.picks).forEach(p => { p.adults = dr.adults; p.children = dr.children; });   // состав — как у гида
+      return suSend(id, SU_MATCH.id, false); }
+    if (act === "new") return suSend(id, null, true);
   });
   document.addEventListener("input", e => {
-    const f = e.target.dataset.suF; if (!f) return;
-    SU.draft[f] = f === "name" ? e.target.value : Math.max(0, Math.min(30, parseInt(e.target.value, 10) || 0));
-    if (f === "name") SU_MATCH = null;
-    suSave(); suTotal();
+    const t = e.target;
+    if (t.dataset.suF === "name") { SU.draft.name = t.value; SU_MATCH = null; suSave(); }
+    if (t.dataset.suFam) { SU.draft[t.dataset.suN] = Math.max(0, Math.min(30, parseInt(t.value, 10) || 0)); suSave();
+      const box = t.closest(".su-o"), btn = box && box.querySelector('[data-su-act="join"]'), o = TOUR.options.find(x => "suo-" + x.id === box.id);
+      if (btn && o) { const pr = suPrice(o, SU.draft.adults, SU.draft.children); btn.textContent = tx("suJoinFull", o.title) + (pr != null ? " · " + suMoney(pr) : ""); } }
   });
-  window.addEventListener("online", () => { if (SU.pending) suSend(SU.pending.claim, SU.pending.isNew); });
+  window.addEventListener("online", () => { if (SU.pending) suSend(SU.pending.opt, SU.pending.claim, SU.pending.isNew); });
   setTimeout(suSync, 1500);
 }
 
@@ -321,7 +339,7 @@ function optionsHtml() {
     <h3>${tx("k36")}</h3>
     <p class="small muted">${tx("k37")}</p>
     <p class="small">${TOUR.optionsHow || tx(TOUR.signupForm ? "k38" : SU_ON ? "suHow" : g.phone ? "optHowWa" : "optHowGuide")}</p>
-    ${suHtml()}
+    ${suSumHtml()}
     ${signupBtn(tx("k29"), "go-btn")}
     ${TOUR.signupForm ? `<p class="small muted">${tx("k39")}</p>` : ""}
     ${TOUR.options.map(o => {
@@ -331,7 +349,7 @@ function optionsHtml() {
       return `<details class="opt-card" id="opt-${o.id}" ${optOpen.has(o.id) ? "open" : ""}>
         <summary>
           <span class="eyebrow">${day(o.date)}</span>
-          <b class="opt-t">${esc(o.title)}</b>
+          <b class="opt-t">${esc(o.title)}</b> <span id="sub-${esc(o.id)}">${suBadge(o.id)}</span>
           ${o.hook ? `<span class="small muted">${esc(o.hook)}</span>` : ""}
           ${optPrice(o) ? `<span class="small"><b>${esc(optPrice(o))}</b></span>` : ""}
         </summary>
@@ -345,7 +363,7 @@ function optionsHtml() {
           <a class="btn ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener">📍 ${label ? esc(label) : tx("k32")}</a>
         </div>`).join("")}
         ${TOUR.signupForm ? signupBtn(tx("k34"), "go-btn")
-          : SU_ON ? `<button type="button" class="btn go-btn" data-su-quick="${esc(o.id)}">${tx("suQuick")}</button>`
+          : SU_ON ? suOptHtml(o)
           : g.phone ? `<a class="btn go-btn" href="${waHref(g.phone)}?text=${encodeURIComponent(join)}" target="_blank" rel="noopener">${tx("optJoinWa")}</a>` : ""}
         ${g.phone ? `<a class="btn ghost" href="${waHref(g.phone)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${tx("k35")}</a>` : ""}
       </details>`;
