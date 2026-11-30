@@ -614,6 +614,19 @@ details.prow > summary { align-self: stretch; width: 100%; box-sizing: border-bo
 .seg-yes { display: inline-block; margin-left: 4px; font-size: .75em; font-weight: 700; background: #E8F3EC; color: #1E5C37; border-radius: 999px; padding: 1px 6px; }
 .seg-tabs button[aria-selected="true"] .seg-yes { background: rgba(255,255,255,.25); color: #fff; }
 .btn.go-btn { background: var(--accent); color: #fff; }   /* «Записаться» — цвет агентства (было синее «метро») */
+/* «Мои записи» в сводке и напоминание на «Сегодня» */
+.my-rows { display: flex; flex-direction: column; background: var(--surface); border-radius: 12px; padding: 2px 12px; }
+.my-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; color: var(--ink); text-decoration: none; border-top: 1px solid var(--line); }
+.my-row:first-child { border-top: 0; }
+.my-row.maybe { opacity: .7; }
+.my-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.my-d { font-size: .75rem; color: var(--muted); }
+.my-main b { font-size: .95rem; line-height: 1.25; }
+.my-p { font-size: .8rem; color: var(--muted); }
+.my-st { flex: none; font-size: .75rem; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.my-st.ok { background: #E8F3EC; color: #1E5C37; } .my-st.due { background: #FFF3DC; color: #7A4800; } .my-st.maybe { background: var(--optional-soft); color: var(--optional); }
+a.my-remind { color: var(--ink); text-decoration: none; background: var(--optional-soft); gap: 3px; }
+a.my-remind b { font-family: var(--font-display); font-size: 1.05rem; }
 /* иконки вместо эмодзи (icons.js) */
 .ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ic-ok { color: #1E7A46; } .ic-bad { color: #B42318; } .ic-late { color: #B4530A; } .ic-none { color: #9AA0AA; }

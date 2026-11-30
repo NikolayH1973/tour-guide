@@ -232,6 +232,33 @@ function suPayLine(id) {
   return `<span class="su-pay due">${x.paid > 0 ? tx("suOptPart", suMoney(x.paid), suMoney(x.left)) : tx("suOptToPay", suMoney(x.left))}</span>`;
 }
 // Сводка вверху раздела: на что записаны и сколько к оплате
+function myRowsHtml(picks) {
+  const al = suAlloc();
+  const rows = picks.map(([id, p]) => ({ o: TOUR.options.find(x => x.id === id), p }))
+    .sort((x, y) => String(x.o.date || "").localeCompare(String(y.o.date || "")));
+  if (!rows.length) return "";
+  return `<div class="my-rows">${rows.map(({ o, p }) => {
+    const pr = suPrice(o, p.adults, p.children), x = al && al[o.id];
+    const pay = p.status !== "yes" ? `<span class="my-st maybe">${tx("suBadgeMaybe")}</span>`
+      : SU.pending || !x ? "" : x.left <= 0 ? `<span class="my-st ok">✓ ${tx("suBadgePaid")}</span>`
+      : `<span class="my-st due">${tx("myToPay", suMoney(x.left))}</span>`;
+    return `<a class="my-row${p.status !== "yes" ? " maybe" : ""}" href="#program/opt-${esc(o.id)}" data-go="program/opt-${esc(o.id)}">
+      <span class="my-main"><span class="my-d">${o.date ? `${wday(o.date)}, ${fmt(o.date)}` : ""}</span><b>${esc(o.title)}</b>
+      <span class="my-p">${suPpl(p.adults, p.children)}${pr != null ? " · " + suMoney(pr) : ""}</span></span>${pay}</a>`;
+  }).join("")}</div>`;
+}
+// Напоминание на «Сегодня»: опция туриста сегодня или завтра (только во время поездки)
+function myOptReminder(today) {
+  if (!SU_ON) return "";
+  const tmr = TOUR.days[TOUR.days.findIndex(d => d.date === today) + 1];
+  const al = suAlloc();
+  const hits = TOUR.options.filter(o => { const p = suPick(o.id); return p && p.status === "yes" && (o.date === today || (tmr && o.date === tmr.date)); });
+  return hits.map(o => { const x = al && al[o.id];
+    return `<a class="card my-remind" href="#program/opt-${esc(o.id)}" data-go="program/opt-${esc(o.id)}">
+      <span class="eyebrow">${o.date === today ? tx("myToday") : tx("myTomorrow")}</span>
+      <b>${esc(o.title)}</b>
+      <span class="small">${suPpl(suPick(o.id).adults, suPick(o.id).children)}${x ? " · " + (x.left > 0 ? tx("myToPay", suMoney(x.left)) : "✓ " + tx("suBadgePaid")) : ""}</span></a>`; }).join("");
+}
 function suSumHtml() {
   if (!SU_ON) return "";
   const picks = Object.entries(SU.draft.picks).filter(([id]) => TOUR.options.some(o => o.id === id));
@@ -244,6 +271,7 @@ function suSumHtml() {
     <b class="su-h">${yes.length ? tx("suSum", yes.length, plural(yes.length, tx("suOpt1"), tx("suOpt2"), tx("suOpt5")))
        : tx("suSumMaybe", picks.length, plural(picks.length, tx("suOptP1"), tx("suOptP2"), tx("suOptP5")))}</b>
     ${yes.length && due ? `<div class="su-stats">${stat(tx("suStDue"), suMoney(due))}${stat(tx("suStPaid"), suMoney(paid), "ok")}${left > 0 ? stat(tx("suStLeft"), suMoney(left), "due") : stat(tx("suStLeft"), "✓", "ok")}</div>` : ""}
+    ${myRowsHtml(picks)}
     <span class="small ${SU.pending ? "su-wait" : "muted"}">${SU.pending ? tx("suPending") : suKnown() ? tx("suWho", esc(SU.draft.name), suPpl(SU.draft.adults, SU.draft.children)) : ""}</span>
   </div>`;
 }
@@ -301,6 +329,7 @@ function suOptHtml(o) {
 function suRefresh() {
   document.querySelectorAll("[data-dob]").forEach(el => { const o = TOUR.options.find(x => x.id === el.dataset.dob); if (o) el.outerHTML = dayOptBadge(o); });
   const tabs = $("#v-program .seg-tabs"); if (tabs) tabs.outerHTML = progTabs();
+  if ($("#v-today .day-head")) renderToday();   // напоминание «Сегодня/Завтра у вас опция» — по свежим записям
   const s = $("#su-sum"); if (s) s.outerHTML = suSumHtml();
   TOUR.options.forEach(o => {
     const b = $("#suo-" + o.id); if (b) b.outerHTML = suOptHtml(o);
@@ -758,6 +787,7 @@ function renderToday() {
       ${idx === 0 ? `<article class="card airport-card"><h3>${tx("rtAirport")}</h3>${airportHtml()}${airportTip()}</article>${flightRouteHtml("out", true)}` : ""}
       ${idx === TOUR.days.length - 1 ? flightRouteHtml("back", true) : ""}
       ${meetCard}
+      ${myOptReminder(today)}
       <article class="card">
         <h3>${tx("dayPlan")}</h3>
         ${dayItems(d)}
