@@ -299,6 +299,8 @@ function suOptHtml(o) {
 }
 // Перерисовать только записи (карточки остаются раскрытыми, ввод не теряется)
 function suRefresh() {
+  document.querySelectorAll("[data-dob]").forEach(el => { const o = TOUR.options.find(x => x.id === el.dataset.dob); if (o) el.outerHTML = dayOptBadge(o); });
+  const tabs = $("#v-program .seg-tabs"); if (tabs) tabs.outerHTML = progTabs();
   const s = $("#su-sum"); if (s) s.outerHTML = suSumHtml();
   TOUR.options.forEach(o => {
     const b = $("#suo-" + o.id); if (b) b.outerHTML = suOptHtml(o);
@@ -805,15 +807,57 @@ function renderToday() {
   if (cur) { const bar = cur.parentElement; bar.scrollLeft = cur.offsetLeft - bar.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2; }
 }
 
+/* «Программа» (шаг 3 нового вида, 30.11):
+   — две вкладки наверху: «По дням» и «Опции за доплату · N» (опции — то, что надо решить и оплатить, поэтому своё место);
+   — дни — компактный список, день раскрывается нажатием; сегодняшний раскрыт сам; прошедшие бледнее, с галочкой;
+   — в строке дня метка опции: не записан — цена, записан — «✓ вы записаны»;
+   — «Раскрыть все» — для тех, кто читает программу целиком. */
+let PROG_TAB = "days";
+const progDaysOpen = new Set();     // какие дни раскрыл турист (перерисовка не должна их сворачивать)
+let progAllOpen = false;
+// Метка опции в строке дня. data-dob — чтобы обновить её сразу после записи (suRefresh)
+function dayOptBadge(o) {
+  const p = SU_ON && suPick(o.id);
+  return p && p.status === "yes"
+    ? `<span class="dob yes" data-dob="${esc(o.id)}">✓ ${tx("dobYes")}</span>`
+    : `<span class="dob" data-dob="${esc(o.id)}">${tx("dobOpt")}${optPrice(o) ? " " + esc(optPrice(o)) : ""}</span>`;
+}
+function progTabs() {
+  if (!TOUR.options.length) return "";
+  const yes = SU_ON ? TOUR.options.filter(o => { const p = suPick(o.id); return p && p.status === "yes"; }).length : 0;
+  return `<div class="seg-tabs" role="tablist">
+    <button type="button" role="tab" data-ptab="days" aria-selected="${PROG_TAB === "days"}">${tx("ptDays")}</button>
+    <button type="button" role="tab" data-ptab="options" aria-selected="${PROG_TAB === "options"}">${tx("ptOpts")} · ${TOUR.options.length}${yes ? `<span class="seg-yes">✓ ${yes}</span>` : ""}</button>
+  </div>`;
+}
+function setProgTab(t, keepHash) {
+  PROG_TAB = t;
+  const v = $("#v-program"); if (v) v.dataset.tab = t;
+  document.querySelectorAll("#v-program [data-ptab]").forEach(b => b.setAttribute("aria-selected", b.dataset.ptab === t));
+  if (!keepHash) history.replaceState(null, "", t === "options" ? "#program/options" : "#program");
+}
+
 function renderProgram() {
   const today = preview || tripToday();
+  $("#v-program").dataset.tab = PROG_TAB;
   $("#v-program").innerHTML = `<div class="stack">
-    ${TOUR.options.length ? `<a class="pill opt" href="#program/options" data-go="program/options">${tx("k117", TOUR.options.length, plural(TOUR.options.length, tx("k110"), tx("k111"), tx("k112")))}</a>` : ""}
-    <p class="small muted">${tx("k118")}</p>
-    ${TOUR.days.map((d, i) => `
-      <article class="card day ${d.date === today ? "today" : ""}">
-        <div class="date"><span class="eyebrow">${tx("k115", i + 1, wday(d.date))}</span><b>${fmt(d.date)}</b></div>
-        <h3>${esc(d.title)}</h3>
+    ${progTabs()}
+    <div class="prog-days stack">
+    <div class="prog-tools"><span class="small muted">${tx("k118short")}</span><button type="button" class="su-link" id="prog-all">${progAllOpen ? tx("collapseAll") : tx("expandAll")}</button></div>
+    ${TOUR.days.map((d, i) => {
+      const opts = d.items.filter(x => x.opt).map(x => TOUR.options.find(o => o.id === x.opt)).filter(Boolean);
+      const isToday = d.date === today, past = d.date < today;
+      const open = progAllOpen || progDaysOpen.has(d.date) || (isToday && !progDaysOpen.has("-" + d.date));
+      return `
+      <details class="card day prow ${isToday ? "today" : ""} ${past ? "past" : ""}" data-date="${d.date}" ${open ? "open" : ""}>
+        <summary>
+          <span class="pr-n">${past ? "✓" : i + 1}</span>
+          <span class="pr-main"><span class="pr-d">${wday(d.date)}, ${fmt(d.date)}${isToday ? ` <b class="pr-today">${tx("prToday")}</b>` : ""}</span>
+            <b class="pr-t">${esc(d.title)}</b>
+            ${opts.length ? `<span class="pr-opts">${opts.map(dayOptBadge).join("")}</span>` : ""}</span>
+          <span class="pr-chev" aria-hidden="true">›</span>
+        </summary>
+        <div class="pr-body">
         ${wxLine(d.date, true)}
         ${dayItems(d)}
         ${i === 0 ? `<p class="small muted">${tx("k113", TOUR.home.prep, airportTime() + (flightsPrelim() ? ` (${tx("prelimShort")})` : ""), esc(TOUR.airport.name), TOUR.airport.short ? ", " + esc(TOUR.airport.short) : "")}</p>` : ""}
@@ -822,8 +866,10 @@ function renderProgram() {
           : `<p class="small muted">${i === 0 ? tx("k114", cap(TOUR.city.prep)) : tx("k84")}: ${d.meeting.time ? esc(d.meeting.time) + " · " : ""}${d.meeting.wa ? esc(waText(d.meeting).replace(tx("k86"), tx("k87"))) : esc(d.meeting.place)}</p>`}
         ${i === 0 ? flightRouteHtml("out", false) : i === TOUR.days.length - 1 ? flightRouteHtml("back", false) : ""}
         <button type="button" class="btn ghost" data-pv-go="${d.date}">${tx("k116")}</button>
-      </article>`).join("")}
-    ${TOUR.options.length ? optionsHtml() : ""}
+        </div>
+      </details>`; }).join("")}
+    </div>
+    <div class="prog-opts">${TOUR.options.length ? optionsHtml() : ""}</div>
   </div>`;
 }
 
@@ -1836,6 +1882,7 @@ function show() {
     if (placeRoute[0] === "near") autoLocate();
   }
   if (v !== "phrases" && v !== "cards" && CAN_SPEAK) speechSynthesis.cancel();
+  if (v === "program") setProgTab(parts[1] && (parts[1] === "options" || parts[1].startsWith("opt-")) ? "options" : "days", true);
   // Адрес вида #program/opt-tower: открыть вкладку и прокрутить к элементу с этим id (раскрыв, если он сворачивается)
   const target = v !== "places" && parts[1] ? $("#v-" + v).querySelector("#" + CSS.escape(parts[1])) : null;
   updateBackFab(target);
@@ -1902,6 +1949,9 @@ document.addEventListener("click", e => {
   // «Призрачный» click сразу после перехода по pointerup может попасть в кнопку нового экрана — гасим его
   if (Date.now() - lastTapNav < 350) { e.preventDefault(); return; }
   if (e.target.closest("[data-more-cats]")) { moreCats = !moreCats; renderPlaces(); return; }
+  const pt = e.target.closest("[data-ptab]");
+  if (pt) { setProgTab(pt.dataset.ptab); window.scrollTo(0, 0); return; }
+  if (e.target.closest("#prog-all")) { progAllOpen = !progAllOpen; progDaysOpen.clear(); renderProgram(); return; }
   if (e.target.closest("#ih-later")) { store.set("installLater", Date.now() + 3 * 864e5); renderToday(); return; }
   const pv = e.target.closest("[data-pv]");
   if (pv) { preview = pv.dataset.pv; renderToday(); renderProgram(); renderPlaces(); window.scrollTo(0, 0); return; }
@@ -2264,3 +2314,10 @@ window.addEventListener("online", updateOnline);
 window.addEventListener("offline", updateOnline);
 updateOnline();
 window.addEventListener("hashchange", show);
+document.addEventListener("toggle", e => {
+  const d = e.target; if (!d.classList || !d.classList.contains("prow")) return;
+  const k = d.dataset.date, isToday = d.classList.contains("today");
+  // сегодняшний раскрыт по умолчанию — помним, если его свернули («-дата»)
+  if (isToday) { if (d.open) progDaysOpen.delete("-" + k); else progDaysOpen.add("-" + k); }
+  else if (d.open) progDaysOpen.add(k); else progDaysOpen.delete(k);
+}, true);
