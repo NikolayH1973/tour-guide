@@ -239,10 +239,11 @@ function suSumHtml() {
   if (!picks.length && !SU.pending) return `<div id="su-sum"></div>`;
   const due = yes.reduce((n, [id, p]) => n + (suPrice(TOUR.options.find(o => o.id === id), p.adults, p.children) || 0), 0);
   const paid = (SU.server && SU.server.paid) || 0, left = due - paid;
+  const stat = (label, val, cls) => `<div class="${cls || ""}"><small>${label}</small><b>${val}</b></div>`;
   return `<div class="su-sum" id="su-sum">
-    <b>${yes.length ? tx("suSum", yes.length, plural(yes.length, tx("suOpt1"), tx("suOpt2"), tx("suOpt5"))) + (due ? " · " + tx("suDue", suMoney(due)) : "")
+    <b class="su-h">${yes.length ? tx("suSum", yes.length, plural(yes.length, tx("suOpt1"), tx("suOpt2"), tx("suOpt5")))
        : tx("suSumMaybe", picks.length, plural(picks.length, tx("suOptP1"), tx("suOptP2"), tx("suOptP5")))}</b>
-    ${paid ? `<span class="small">${tx("suPaid", suMoney(paid))} · ${left > 0 ? tx("suLeft", suMoney(left)) : tx("suAllPaid")}</span>` : ""}
+    ${yes.length && due ? `<div class="su-stats">${stat(tx("suStDue"), suMoney(due))}${stat(tx("suStPaid"), suMoney(paid), "ok")}${left > 0 ? stat(tx("suStLeft"), suMoney(left), "due") : stat(tx("suStLeft"), "✓", "ok")}</div>` : ""}
     <span class="small ${SU.pending ? "su-wait" : "muted"}">${SU.pending ? tx("suPending") : suKnown() ? tx("suWho", esc(SU.draft.name), suPpl(SU.draft.adults, SU.draft.children)) : ""}</span>
   </div>`;
 }

@@ -540,5 +540,8 @@
   "suOptPart": "💵 Оплачено {0} · осталось {1}",
   "suBadgePaid": "оплачено",
   "daysTitle": "Дни поездки",
-  "daysSwipe": "листайте →"
+  "daysSwipe": "листайте →",
+  "suStDue": "К оплате",
+  "suStPaid": "Оплачено",
+  "suStLeft": "Осталось"
 }
