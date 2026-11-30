@@ -244,9 +244,7 @@ function suOptHtml(o) {
       ${pplHtml}${errHtml}
       <button type="button" class="btn go-btn" data-su-act="join" data-o="${esc(o.id)}"${busy ? " disabled" : ""}>${busy ? tx("suSending") : tx("suJoin") + prTxt}</button>
       ${askName ? "" : `<p class="small su-alt muted">${tx("suAs", esc(dr.name))} · <button type="button" class="su-link" data-su-act="who" data-o="${esc(o.id)}">${tx("suChange").toLowerCase()}</button></p>`}
-      <p class="small su-alt">${p && p.status === "maybe"
-        ? `<button type="button" class="su-link" data-su-act="drop" data-o="${esc(o.id)}">${tx("suMaybeOff")}</button>`
-        : `<button type="button" class="su-link" data-su-act="maybe" data-o="${esc(o.id)}">${tx("suMaybeAsk")}</button>`}</p>`;
+      ${p && p.status === "maybe" ? `<p class="small su-alt"><button type="button" class="su-link" data-su-act="drop" data-o="${esc(o.id)}">${tx("suMaybeOff")}</button></p>` : ""}`;
   }
   return `<div class="su-o" id="suo-${esc(o.id)}">${body}
     <p class="small muted su-note">${tx("suNote")}${g.phone ? ` <a href="${waHref(g.phone)}?text=${encodeURIComponent(tx("suLostMsg", (g.name || "").split(" ")[0], dr.name || ""))}" target="_blank" rel="noopener">${tx("suLostBtn")}</a>` : ""}</p></div>`;
