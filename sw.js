@@ -3,8 +3,8 @@
    без интернета — последняя сохранённая. */
 
 // Меняйте версию, если меняется список файлов ниже
-const CACHE = "tour-guide-v16";
-const FILES = ["/", "/index.html", "/app.js", "/trip.json", "/i18n/ru.json", "/manifest.json", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
+const CACHE = "tour-guide-v17";
+const FILES = ["/", "/index.html", "/app.js", "/guide.html", "/sb.js", "/trip.json", "/i18n/ru.json", "/manifest.json", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
 const NETWORK_TIMEOUT = 3000; // мс: в метро сеть бывает «полуживой», долго не ждём
 
 // 1. Установка: сохраняем файлы приложения в кэш

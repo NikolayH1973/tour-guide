@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d2433">
+<meta name="robots" content="noindex">
+<title>Список гида</title>
+<style>
+  :root { --ink: #1d2433; --muted: #66707f; --line: #e3e7ee; --bg: #f4f6f9; --card: #fff; --accent: #2f6fd6;
+          --ok: #1e7a46; --ok-bg: #e6f4ec; --warn: #9a5b00; --warn-bg: #fff3dc; --bad: #b42318; --bad-bg: #fde8e7;
+          --maybe: #6b4bb5; --maybe-bg: #efe9fb; --r: 12px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg);
+         padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  [hidden] { display: none !important; }
+  button, input, select { font: inherit; color: inherit; }
+  .top { position: sticky; top: 0; z-index: 10; background: var(--ink); color: #fff; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  .top h1 { font-size: 1.05rem; margin: 0; line-height: 1.2; }
+  .top .sub { font-size: .8rem; opacity: .75; }
+  .top .grow { flex: 1; min-width: 0; }
+  .top a, .top button.link { color: #fff; opacity: .85; font-size: .85rem; background: none; border: 0; padding: 6px; cursor: pointer; text-decoration: underline; }
+  .sync { font-size: .75rem; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.15); white-space: nowrap; }
+  .sync.wait { background: #f2b347; color: #3d2700; }
+  main { max-width: 640px; margin: 0 auto; padding: 12px; }
+  .card { background: var(--card); border-radius: var(--r); padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(16,24,40,.06); }
+  h2 { font-size: 1.1rem; margin: 0 0 8px; }
+  .muted { color: var(--muted); font-size: .88rem; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .btn { border: 0; border-radius: 10px; padding: 11px 16px; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; min-height: 44px; }
+  .btn.ghost { background: #fff; color: var(--accent); border: 1px solid #c9d6ee; }
+  .btn.small { min-height: 36px; padding: 6px 12px; font-size: .88rem; }
+  .btn.danger { background: #fff; color: var(--bad); border: 1px solid #f1c0bb; }
+  .btn:disabled { opacity: .5; }
+  label.f { display: block; font-size: .82rem; color: var(--muted); margin: 8px 0 3px; }
+  input.in, select.in { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; min-height: 44px; }
+  input.num { width: 64px; text-align: center; padding: 8px 4px; min-height: 40px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .grid3 { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 10px; }
+  /* Сводка сверху */
+  .sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sum div { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+  .sum b { display: block; font-size: 1.15rem; }
+  .sum .due b { color: var(--bad); } .sum .paid b { color: var(--ok); } .sum .maybe b { color: var(--maybe); }
+  .sum small { color: var(--muted); font-size: .75rem; }
+  /* Фильтры */
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
+  .chips button { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 12px; font-size: .88rem; cursor: pointer; }
+  .chips button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  /* Список семей */
+  .fam { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 4px; border-top: 1px solid var(--line); cursor: pointer; }
+  .fam:first-child { border-top: 0; }
+  .fam:focus-visible { outline: 2px solid var(--accent); border-radius: 8px; }
+  .fam .nm { font-weight: 600; }
+  .fam .ops { font-size: .8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { font-size: .78rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .tag.due { background: var(--bad-bg); color: var(--bad); } .tag.ok { background: var(--ok-bg); color: var(--ok); }
+  .tag.back { background: var(--warn-bg); color: var(--warn); } .tag.maybe { background: var(--maybe-bg); color: var(--maybe); }
+  .tag.none { background: var(--bg); color: var(--muted); }
+  /* Опции в карточке семьи */
+  .opt { padding: 10px 0; border-top: 1px solid var(--line); }
+  .opt:first-of-type { border-top: 0; }
+  .opt .t { font-weight: 600; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 6px; }
+  .seg button { border: 0; background: #fff; padding: 8px 12px; min-height: 40px; font-size: .88rem; cursor: pointer; border-left: 1px solid var(--line); }
+  .seg button:first-child { border-left: 0; }
+  .seg button.on.yes { background: var(--ok); color: #fff; } .seg button.on.maybe { background: var(--maybe); color: #fff; } .seg button.on.no { background: #8a93a3; color: #fff; }
+  .ppl { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: .88rem; color: var(--muted); }
+  .money { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: .95rem; }
+  .money .big { font-size: 1.2rem; font-weight: 700; }
+  .money .due { color: var(--bad); } .money .ok { color: var(--ok); } .money .back { color: var(--warn); }
+  .pay { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: .9rem; }
+  .x { border: 0; background: none; color: var(--muted); font-size: 1.1rem; padding: 6px 10px; cursor: pointer; }
+  .warn { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 8px 10px; font-size: .88rem; margin: 8px 0; }
+  .err { color: var(--bad); font-size: .9rem; margin-top: 6px; }
+  /* По опциям */
+  .ocard summary { list-style: none; cursor: pointer; }
+  .ocard summary::-webkit-details-marker { display: none; }
+  .bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; height: 100%; background: var(--ok); }
+  .li { display: flex; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: .92rem; }
+  /* Нижние вкладки */
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); display: flex; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+  .tabs button { flex: 1; border: 0; background: none; padding: 10px 4px 12px; font-size: .78rem; color: var(--muted); cursor: pointer; }
+  .tabs button b { display: block; font-size: 1.1rem; }
+  .tabs button[aria-current="page"] { color: var(--accent); font-weight: 600; }
+  .toast { position: fixed; left: 12px; right: 12px; bottom: calc(84px + env(safe-area-inset-bottom)); background: var(--ink); color: #fff; border-radius: 10px; padding: 10px 14px; font-size: .9rem; z-index: 20; }
+  @media print {
+    .top, .tabs, .chips, .btn, .toast, .noprint { display: none !important; }
+    body { background: #fff; padding: 0; } .card { box-shadow: none; padding: 0; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="grow"><h1 id="g-title">Список гида</h1><div class="sub" id="g-sub"></div></div>
+  <span class="sync" id="sync" hidden></span>
+  <button type="button" class="link" id="to-tours" hidden>Туры</button>
+</header>
+<main id="main"></main>
+<nav class="tabs" id="tabs" hidden>
+  <button type="button" data-view="families"><b>👪</b>Семьи</button>
+  <button type="button" data-view="options"><b>🚌</b>По опциям</button>
+  <button type="button" data-view="totals"><b>💵</b>Итого</button>
+</nav>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="sb.js"></script>
+<script>
+/* =========================================================
+   СПИСОК ГИДА: кто на какие опции записан, сколько получено, кто ещё должен.
+
+   Устройство:
+   - Данные выезда (семьи, записи, платежи) хранятся в базе (supabase/003_guide.sql)
+     и копией — на телефоне гида (localStorage), чтобы всё работало без интернета.
+   - Любое изменение сначала применяется на телефоне и кладётся в ОЧЕРЕДЬ;
+     очередь отправляется в базу, когда есть связь. id новых записей создаёт телефон —
+     поэтому повторная отправка после обрыва связи не задвоит запись.
+   - Долг семьи нигде не хранится, а считается: (записи «едет» × цены) − засчитанные платежи.
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const P = new URLSearchParams(location.search);
+let TOUR_ID = (P.get("tour") || localStorage.getItem("guideTour") || "").replace(/[^a-f0-9-]/g, "");
+let TOUR = null;                                    // { id, title, data }
+let DATA = { families: [], signups: [], payments: [] };
+let QUEUE = [];                                     // изменения, ещё не дошедшие до базы
+let VIEW = "families", FILTER = "all", SEARCH = "", OPEN_FAM = null, ADDING = false, EDIT_FAM = false;
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+/* ---------- хранение на телефоне ---------- */
+const kData = () => "guideData:" + TOUR_ID, kQueue = () => "guideQueue:" + TOUR_ID, kTour = () => "guideTourCache:" + TOUR_ID;
+function saveLocal() {
+  try {
+    localStorage.setItem(kData(), JSON.stringify(DATA));
+    localStorage.setItem(kQueue(), JSON.stringify(QUEUE));
+  } catch {}
+  renderSync();
+}
+function loadLocal() {
+  try { TOUR = JSON.parse(localStorage.getItem(kTour())) || null; } catch { TOUR = null; }
+  try { DATA = JSON.parse(localStorage.getItem(kData())) || { families: [], signups: [], payments: [] }; } catch {}
+  try { QUEUE = JSON.parse(localStorage.getItem(kQueue())) || []; } catch { QUEUE = []; }
+}
+
+/* ---------- деньги и цены ---------- */
+const OPTS = () => ((TOUR && TOUR.data && TOUR.data.options) || []).slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+const SYM = () => (TOUR && TOUR.data && (TOUR.data.optCurrency || (TOUR.data.currency || {}).symbol)) || "$";
+const money = (n, sym = SYM()) => sym + (Math.round(n * 100) / 100).toLocaleString("ru-RU");
+const optById = id => OPTS().find(o => o.id === id);
+// Цена записи: взрослые × цена + дети × детская (если детской нет — взрослая)
+function priceOf(opt, a, c) {
+  if (!opt || !opt.price || opt.price.adult == null) return null;
+  return a * opt.price.adult + c * (opt.price.child != null ? opt.price.child : opt.price.adult);
+}
+// Счёт семьи: всё вычисляется из записей и платежей — ничего не храним отдельно
+function famCalc(f) {
+  const sus = DATA.signups.filter(s => s.family_id === f.id);
+  let total = 0, unknown = 0;
+  sus.filter(s => s.status === "yes").forEach(s => { const v = priceOf(optById(s.option_id), s.adults, s.children); v == null ? unknown++ : (total += v); });
+  const paid = DATA.payments.filter(p => p.family_id === f.id).reduce((a, p) => a + +p.credited, 0);
+  return { total, paid, due: Math.round((total - paid) * 100) / 100, unknown,
+           yes: sus.filter(s => s.status === "yes").length, maybe: sus.filter(s => s.status === "maybe").length };
+}
+function famTag(c) {
+  if (c.due > 0) return `<span class="tag due">должны ${money(c.due)}</span>`;
+  if (c.due < 0) return `<span class="tag back">вернуть ${money(-c.due)}</span>`;
+  if (c.maybe) return `<span class="tag maybe">думают</span>`;
+  if (c.total > 0) return `<span class="tag ok">оплачено ✓</span>`;
+  return `<span class="tag none">нет записей</span>`;
+}
+const fmtD = iso => iso ? new Date(iso + "T12:00:00").toLocaleDateString("ru-RU", { weekday: "short", day: "numeric", month: "short" }) : "";
+const fmtDT = iso => new Date(iso).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const ppl = (a, c) => `${a} взр.${c ? " + " + c + " дет." : ""}`;
+
+/* ---------- изменения: сразу на телефоне + в очередь ---------- */
+function applyOp(op) {
+  const list = DATA[op.t];
+  if (op.k === "up") {
+    const i = list.findIndex(x => x.id === op.row.id);
+    i >= 0 ? (list[i] = { ...list[i], ...op.row }) : list.push({ ...op.row });
+  } else {
+    const i = list.findIndex(x => x.id === op.id); if (i >= 0) list.splice(i, 1);
+    if (op.t === "families") {                        // в базе записи и платежи семьи удалятся каскадом — здесь тоже
+      DATA.signups = DATA.signups.filter(s => s.family_id !== op.id);
+      DATA.payments = DATA.payments.filter(p => p.family_id !== op.id);
+    }
+  }
+}
+function change(op) { applyOp(op); QUEUE.push(op); saveLocal(); render(); flush(); }
+const upsert = (t, row) => change({ t, k: "up", row: { tour_id: TOUR_ID, ...row } });
+const remove = (t, id) => change({ t, k: "del", id });
+
+// id записи «семья + опция» всегда один и тот же: два телефона не создадут две записи на одно и то же
+async function signupId(famId, optId) {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(famId + ":" + optId)));
+  h[6] = (h[6] & 0x0f) | 0x50; h[8] = (h[8] & 0x3f) | 0x80;
+  const x = [...h.slice(0, 16)].map(b => b.toString(16).padStart(2, "0")).join("");
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
+}
+
+/* ---------- отправка очереди в базу ---------- */
+let flushing = false, OFFLINE = false;
+async function flush() {
+  if (flushing || !QUEUE.length || !SESSION) { renderSync(); return; }
+  flushing = true; renderSync();
+  try {
+    while (QUEUE.length) {
+      const op = QUEUE[0];
+      try {
+        if (op.k === "up") await db(`${op.t}?on_conflict=id`, { method: "POST", body: JSON.stringify(op.row), headers: { Prefer: "resolution=merge-duplicates,return=minimal" } });
+        else await db(`${op.t}?id=eq.${op.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+        OFFLINE = false;
+      } catch (e) {
+        if (e.network) { OFFLINE = true; break; }        // нет сети — подождём, ничего не теряем
+        toast("Не удалось сохранить: " + e.message);       // база отказала (например, семью уже удалили) — эту правку пропускаем
+      }
+      QUEUE.shift(); saveLocal();
+    }
+  } finally { flushing = false; renderSync(); }
+  if (!QUEUE.length && !OFFLINE) pull();
+}
+// Свежие данные из базы + сверху — то, что ещё не отправлено
+async function pull() {
+  if (!SESSION || !TOUR_ID) return;
+  try {
+    const [t] = await db(`tours?id=eq.${TOUR_ID}&select=id,slug,status,data`, { headers: { Prefer: "" } });
+    if (!t) { toast("Тур не найден или у вас нет к нему доступа."); return; }
+    TOUR = { id: t.id, slug: t.slug, title: t.data.title, data: t.data };
+    try { localStorage.setItem(kTour(), JSON.stringify(TOUR)); } catch {}
+    const q = `tour_id=eq.${TOUR_ID}`;
+    const [families, signups, payments] = await Promise.all([
+      db(`families?${q}&order=name`, { headers: { Prefer: "" } }),
+      db(`signups?${q}`, { headers: { Prefer: "" } }),
+      db(`payments?${q}&order=paid_at`, { headers: { Prefer: "" } })]);
+    DATA = { families, signups, payments };
+    QUEUE.forEach(applyOp);
+    OFFLINE = false; saveLocal(); render();
+  } catch (e) { if (e.network) { OFFLINE = true; renderSync(); } else toast(e.message); }
+}
+window.addEventListener("online", flush);
+setInterval(() => { if (QUEUE.length) flush(); }, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && TOUR_ID && SESSION) (QUEUE.length ? flush() : pull()); });
+
+function renderSync() {
+  const s = $("sync"); if (!TOUR_ID || !SESSION) { s.hidden = true; return; }
+  s.hidden = false;
+  s.className = "sync" + (QUEUE.length ? " wait" : "");
+  s.textContent = QUEUE.length ? (OFFLINE ? `🕓 нет сети · ждут: ${QUEUE.length}` : `↻ сохраняю ${QUEUE.length}`) : "✓ сохранено";
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 4000); }
+
+/* =========================================================
+   ЭКРАНЫ
+   ========================================================= */
+function render() {
+  $("tabs").hidden = !(SESSION && TOUR_ID && TOUR);
+  $("to-tours").hidden = !(SESSION && TOUR_ID);
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.view === VIEW ? "page" : "false"));
+  if (!SESSION) return renderLogin();
+  if (!TOUR_ID) return renderTours();
+  if (!TOUR) { $("main").innerHTML = `<div class="card muted">Загружаю тур…</div>`; return; }
+  $("g-title").textContent = TOUR.title || "Список гида";
+  const d = TOUR.data;
+  $("g-sub").textContent = [d.start && d.end ? `${fmtD(d.start)} – ${fmtD(d.end)}` : "", `${DATA.families.length} сем.`].filter(Boolean).join(" · ");
+  if (VIEW === "families") OPEN_FAM ? renderFamily() : renderFamilies();
+  else if (VIEW === "options") renderOptions();
+  else renderTotals();
+  renderSync();
+}
+
+/* ---------- вход ---------- */
+function renderLogin() {
+  $("g-title").textContent = "Список гида"; $("g-sub").textContent = "";
+  $("main").innerHTML = `<form class="card" id="login">
+    <h2>Вход для гида</h2>
+    <p class="muted">Тот же e-mail и пароль, что в конструкторе. Без входа данные группы не видны — это личные данные туристов.</p>
+    <label class="f">E-mail</label><input class="in" name="email" type="email" autocomplete="username" required>
+    <label class="f">Пароль</label><input class="in" name="password" type="password" autocomplete="current-password" required>
+    <p style="margin:14px 0 0"><button class="btn" type="submit">Войти</button></p>
+    <p class="err" hidden></p></form>`;
+  $("login").addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = e.target, err = f.querySelector(".err"), b = f.querySelector("button");
+    err.hidden = true; b.disabled = true;
+    try { keepSession(await authCall("password", { email: f.email.value.trim(), password: f.password.value })); boot(); }
+    catch (x) { err.textContent = /invalid/i.test(x.message) ? "Неверный e-mail или пароль." : "Не получилось войти: " + x.message; err.hidden = false; }
+    finally { b.disabled = false; }
+  });
+}
+function onSessionLost() { render(); }
+
+/* ---------- выбор тура ---------- */
+async function renderTours() {
+  $("g-title").textContent = "Мои выезды"; $("g-sub").textContent = SESSION.email;
+  $("main").innerHTML = `<div class="card muted">Загружаю туры…</div>`;
+  try {
+    // Правила базы сами отдают только туры, где вы владелец или назначенный гид
+    const list = await db("tours?select=id,status,title:data->>title,start:data->>start,end:data->>end&order=updated_at.desc", { headers: { Prefer: "" } });
+    $("main").innerHTML = `<div class="card"><h2>Выберите выезд</h2>${list.length ? list.map(t => `
+      <button type="button" class="fam" data-tour="${t.id}"><span class="grow"><span class="nm">${esc(t.title || "Без названия")}</span>
+        <span class="ops" style="display:block">${t.start ? fmtD(t.start) + " – " + fmtD(t.end) : ""}</span></span><span class="tag none">›</span></button>`).join("")
+      : `<p class="muted">Туров пока нет. Их создают в конструкторе, а гида назначает владелец тура.</p>`}</div>
+      <p class="muted" style="text-align:center">${esc(SESSION.email)} · <button type="button" class="x" id="logout" style="font-size:.88rem;text-decoration:underline">Выйти</button></p>`;
+  } catch (e) { $("main").innerHTML = `<div class="card"><p class="err">${esc(e.network ? "Нет связи. Туры, которые вы уже открывали, работают и без сети — откройте их по прежней ссылке." : e.message)}</p></div>`; }
+}
+
+/* ---------- 👪 семьи ---------- */
+function renderFamilies() {
+  const fams = DATA.families.map(f => ({ f, c: famCalc(f) }));
+  const dueF = fams.filter(x => x.c.due > 0), maybeF = fams.filter(x => x.c.maybe), backF = fams.filter(x => x.c.due < 0);
+  const sumDue = dueF.reduce((a, x) => a + x.c.due, 0), sumPaid = fams.reduce((a, x) => a + x.c.paid, 0);
+  let list = FILTER === "due" ? dueF.sort((a, b) => b.c.due - a.c.due) : FILTER === "maybe" ? maybeF : FILTER === "back" ? backF : fams.slice().sort((a, b) => a.f.name.localeCompare(b.f.name, "ru"));
+  if (SEARCH) list = list.filter(x => x.f.name.toLowerCase().includes(SEARCH.toLowerCase()));
+  const optTitle = id => (optById(id) || {}).title || id;
+  $("main").innerHTML = `
+    <div class="card"><div class="sum">
+      <div class="due"><b>${money(sumDue)}</b><small>должны · ${dueF.length} сем.</small></div>
+      <div class="paid"><b>${money(sumPaid)}</b><small>получено</small></div>
+      <div class="maybe"><b>${maybeF.length}</b><small>думают</small></div></div>
+      ${!OPTS().length ? `<p class="warn">В этом туре нет опций за доплату. Их добавляют в конструкторе, шаг «Опции за доплату».</p>` : ""}
+    </div>
+    <div class="chips">
+      ${[["all", "Все", fams.length], ["due", "Должны", dueF.length], ["maybe", "Думают", maybeF.length], ["back", "Вернуть", backF.length]]
+        .filter(([k, , n]) => k !== "back" || n).map(([k, l, n]) => `<button type="button" data-filter="${k}" aria-pressed="${FILTER === k}">${l} ${n}</button>`).join("")}
+    </div>
+    ${ADDING ? addFamilyForm() : `<p class="noprint" style="margin:0 0 12px"><button type="button" class="btn" id="add-fam">+ Семья</button>
+      ${fams.length > 6 ? `<input class="in" id="search" placeholder="Найти семью…" value="${esc(SEARCH)}" style="margin-top:10px">` : ""}</p>`}
+    <div class="card">${list.length ? list.map(({ f, c }) => {
+      const going = DATA.signups.filter(s => s.family_id === f.id && s.status !== "no").map(s => optTitle(s.option_id) + (s.status === "maybe" ? " (думают)" : ""));
+      return `<button type="button" class="fam" data-fam="${f.id}"><span class="grow"><span class="nm">${esc(f.name)}</span> <span class="muted">${f.adults}${f.children ? "+" + f.children : ""}</span>
+        <span class="ops" style="display:block">${esc(going.join(" · ") || "пока ни на что не записаны")}</span></span>${famTag(c)}</button>`;
+    }).join("") : `<p class="muted">${DATA.families.length ? "Никого под этот фильтр." : "Добавьте семьи группы — по одной строке на тех, кто платит вместе."}</p>`}</div>`;
+  if (ADDING) setTimeout(() => { const el = $("nf-name"); if (el) el.focus(); }, 0);
+}
+function addFamilyForm() {
+  return `<form class="card" id="new-fam"><h2>Новая семья</h2>
+    <div class="grid3"><div><label class="f">Как называть</label><input class="in" id="nf-name" required maxlength="80" placeholder="Коэн / Анна и Борис"></div>
+    <div><label class="f">Взрослых</label><input class="in" id="nf-a" type="number" min="0" max="30" value="2"></div>
+    <div><label class="f">Детей</label><input class="in" id="nf-c" type="number" min="0" max="30" value="0"></div></div>
+    <p class="muted" style="margin:8px 0 0">Только имя или фамилия — без телефонов и документов.</p>
+    <div class="row" style="margin-top:12px"><button class="btn" type="submit">Добавить</button><button type="button" class="btn ghost" id="cancel-fam">Отмена</button></div></form>`;
+}
+
+/* ---------- карточка семьи ---------- */
+function renderFamily() {
+  const f = DATA.families.find(x => x.id === OPEN_FAM);
+  if (!f) { OPEN_FAM = null; return renderFamilies(); }
+  const c = famCalc(f), sym = SYM();
+  const pays = DATA.payments.filter(p => p.family_id === f.id).sort((a, b) => a.paid_at.localeCompare(b.paid_at));
+  const curs = [...new Set([sym, "$", "€", "₪", (TOUR.data.currency || {}).symbol].filter(Boolean))];
+  $("main").innerHTML = `
+    <p class="noprint" style="margin:0 0 10px"><button type="button" class="btn ghost small" id="back">← Все семьи</button></p>
+    <div class="card">
+      ${EDIT_FAM ? `<form id="edit-fam">
+          <div class="grid3"><div><label class="f">Как называть</label><input class="in" id="ef-name" value="${esc(f.name)}" required maxlength="80"></div>
+          <div><label class="f">Взрослых</label><input class="in" id="ef-a" type="number" min="0" max="30" value="${f.adults}"></div>
+          <div><label class="f">Детей</label><input class="in" id="ef-c" type="number" min="0" max="30" value="${f.children}"></div></div>
+          <label class="f">Заметка</label><input class="in" id="ef-note" maxlength="300" value="${esc(f.note || "")}" placeholder="например: доплатят в последний день">
+          <div class="row" style="margin-top:12px"><button class="btn small" type="submit">Сохранить</button><button type="button" class="btn ghost small" id="ef-cancel">Отмена</button>
+            <span class="grow"></span><button type="button" class="btn danger small" id="del-fam">Удалить семью</button></div></form>`
+      : `<div class="row"><h2 class="grow" style="margin:0">${esc(f.name)}</h2><button type="button" class="btn ghost small" id="edit">✎ Изменить</button></div>
+         <p class="muted" style="margin:4px 0 0">${ppl(f.adults, f.children)}${f.note ? " · " + esc(f.note) : ""}</p>`}
+    </div>
+
+    <div class="card"><h2>Опции</h2>
+      ${OPTS().length ? OPTS().map(o => {
+        const s = DATA.signups.find(x => x.family_id === f.id && x.option_id === o.id), st = s ? s.status : "";
+        const v = s && s.status !== "no" ? priceOf(o, s.adults, s.children) : null;
+        return `<div class="opt" data-opt="${esc(o.id)}">
+          <div class="row"><span class="grow"><span class="muted">${fmtD(o.date)}</span><br><span class="t">${esc(o.title)}</span></span>
+            <span class="muted">${v != null ? money(v) : o.price ? "" : "цена не указана"}</span></div>
+          <div class="seg" role="group" aria-label="Статус записи">
+            ${[["yes", "Едут"], ["maybe", "Думают"], ["no", "Нет"]].map(([k, l]) => `<button type="button" class="${k}${st === k ? " on" : ""}" data-st="${k}" aria-pressed="${st === k}">${l}</button>`).join("")}
+          </div>
+          ${s && s.status !== "no" ? `<div class="ppl">взрослых <input class="in num" type="number" min="0" max="30" data-pa value="${s.adults}">
+            детей <input class="in num" type="number" min="0" max="30" data-pc value="${s.children}"></div>` : ""}
+        </div>`;
+      }).join("") : `<p class="muted">В туре нет опций за доплату.</p>`}
+    </div>
+
+    <div class="card"><h2>Деньги</h2>
+      <div class="money">
+        <span>Записаны на</span><span>${money(c.total)}</span>
+        <span>Получено</span><span>${money(c.paid)}</span>
+        <span class="big ${c.due > 0 ? "due" : c.due < 0 ? "back" : "ok"}">${c.due > 0 ? "Должны ещё" : c.due < 0 ? "Вернуть" : "Всё оплачено"}</span>
+        <span class="big ${c.due > 0 ? "due" : c.due < 0 ? "back" : "ok"}">${c.due ? money(Math.abs(c.due)) : "✓"}</span>
+      </div>
+      ${c.unknown ? `<p class="warn">У ${c.unknown} опц. нет цены в туре — сумма неполная. Цену добавляют в конструкторе.</p>` : ""}
+      ${pays.map(p => `<div class="pay"><span class="grow">${fmtDT(p.paid_at)} · <b>${money(+p.amount, p.currency)}</b>${p.currency !== sym ? ` <span class="muted">→ засчитано ${money(+p.credited)}</span>` : ""}${p.note ? ` <span class="muted">· ${esc(p.note)}</span>` : ""}</span>
+        <button type="button" class="x" data-delpay="${p.id}" aria-label="Удалить платёж">✕</button></div>`).join("")}
+      <form id="pay" class="noprint" style="margin-top:10px">
+        ${c.due > 0 ? `<p style="margin:0 0 8px"><button type="button" class="btn small" id="pay-all">Получил всё: ${money(c.due)}</button></p>` : ""}
+        ${c.due < 0 ? `<p style="margin:0 0 8px"><button type="button" class="btn ghost small" id="pay-back">Вернул ${money(-c.due)}</button></p>` : ""}
+        <div class="grid2"><div><label class="f">Получено</label><input class="in" id="p-amount" type="number" step="any" inputmode="decimal" placeholder="0"></div>
+          <div><label class="f">Валюта</label><select class="in" id="p-cur">${curs.map(x => `<option${x === sym ? " selected" : ""}>${esc(x)}</option>`).join("")}</select></div></div>
+        <div id="p-cred-box" hidden><label class="f">Засчитать как (${esc(sym)}) — по курсу, о котором договорились</label><input class="in" id="p-cred" type="number" step="any" inputmode="decimal"></div>
+        <p class="err" id="p-err" hidden></p>
+        <p style="margin:10px 0 0"><button class="btn ghost" type="submit">Записать платёж</button></p>
+      </form>
+    </div>`;
+}
+
+/* ---------- 🚌 по опциям ---------- */
+function renderOptions() {
+  const opts = OPTS();
+  if (!opts.length) { $("main").innerHTML = `<div class="card muted">В этом туре нет опций за доплату.</div>`; return; }
+  $("main").innerHTML = opts.map(o => {
+    const sus = DATA.signups.filter(s => s.option_id === o.id && s.status !== "no");
+    const yes = sus.filter(s => s.status === "yes"), maybe = sus.filter(s => s.status === "maybe");
+    const a = yes.reduce((n, s) => n + s.adults, 0), ch = yes.reduce((n, s) => n + s.children, 0);
+    const sum = yes.reduce((n, s) => n + (priceOf(o, s.adults, s.children) || 0), 0);
+    const fam = id => DATA.families.find(f => f.id === id) || { name: "?" };
+    return `<details class="card ocard"${opts.length === 1 ? " open" : ""}><summary>
+      <span class="muted">${fmtD(o.date)}</span>
+      <div class="row"><b class="grow">${esc(o.title)}</b><span class="tag ${a + ch ? "ok" : "none"}">${a + ch} чел.</span></div>
+      <div class="muted">${a} взр.${ch ? " + " + ch + " дет." : ""} · ${yes.length} сем.${maybe.length ? ` · <span style="color:var(--maybe)">думают ${maybe.length}</span>` : ""}${o.price ? ` · собрать ${money(sum)}` : " · цена не указана"}</div>
+      </summary>
+      ${yes.map(s => { const f = fam(s.family_id), c = famCalc(f);
+        return `<div class="li"><span class="grow">${esc(f.name)} <span class="muted">${ppl(s.adults, s.children)}</span></span>${c.due > 0 ? `<span class="tag due">должны ${money(c.due)}</span>` : `<span class="tag ok">✓</span>`}</div>`; }).join("")}
+      ${maybe.map(s => `<div class="li"><span class="grow">${esc(fam(s.family_id).name)} <span class="muted">${ppl(s.adults, s.children)}</span></span><span class="tag maybe">думают</span></div>`).join("")}
+      ${!sus.length ? `<p class="muted">Пока никто не записан.</p>` : ""}
+    </details>`;
+  }).join("");
+}
+
+/* ---------- 💵 итого ---------- */
+function renderTotals() {
+  const fams = DATA.families.map(f => famCalc(f));
+  const total = fams.reduce((a, c) => a + c.total, 0), paid = fams.reduce((a, c) => a + c.paid, 0);
+  const due = fams.filter(c => c.due > 0).reduce((a, c) => a + c.due, 0), back = fams.filter(c => c.due < 0).reduce((a, c) => a - c.due, 0);
+  // Сколько наличных каждой валюты должно быть на руках (возвраты — со знаком минус)
+  const cash = {}; DATA.payments.forEach(p => { cash[p.currency] = (cash[p.currency] || 0) + +p.amount; });
+  $("main").innerHTML = `
+    <div class="card"><h2>Итого по выезду</h2><div class="money">
+      <span>Записано на опции</span><span>${money(total)}</span>
+      <span>Получено (засчитано)</span><span class="ok">${money(paid)}</span>
+      <span class="big due">Должны ещё</span><span class="big due">${money(due)}</span>
+      ${back ? `<span class="back">Вернуть туристам</span><span class="back">${money(back)}</span>` : ""}
+    </div></div>
+    <div class="card"><h2>Наличные на руках</h2>
+      <p class="muted" style="margin-top:0">Сумма всех записанных платежей по валютам — для вечерней сверки кассы.</p>
+      ${Object.keys(cash).length ? Object.entries(cash).map(([k, v]) => `<div class="li"><span class="grow">${esc(k)}</span><b>${money(v, k)}</b></div>`).join("") : `<p class="muted">Платежей пока нет.</p>`}
+    </div>
+    <div class="card"><h2>По опциям</h2>
+      ${OPTS().map(o => { const yes = DATA.signups.filter(s => s.option_id === o.id && s.status === "yes");
+        const n = yes.reduce((a, s) => a + s.adults + s.children, 0), sum = yes.reduce((a, s) => a + (priceOf(o, s.adults, s.children) || 0), 0);
+        return `<div class="li"><span class="grow">${esc(o.title)} <span class="muted">${fmtD(o.date)}</span></span><span class="muted">${n} чел.</span>&nbsp;<b>${money(sum)}</b></div>`; }).join("") || `<p class="muted">Опций нет.</p>`}
+    </div>
+    <p class="noprint"><button type="button" class="btn ghost" id="print">🖨 Распечатать / PDF</button></p>`;
+}
+
+/* =========================================================
+   ДЕЙСТВИЯ
+   ========================================================= */
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.view) { VIEW = b.dataset.view; OPEN_FAM = null; EDIT_FAM = false; render(); scrollTo(0, 0); return; }
+  if (b.id === "to-tours") { TOUR_ID = ""; TOUR = null; localStorage.removeItem("guideTour"); history.replaceState(null, "", "guide.html"); render(); return; }
+  if (b.dataset.tour) { openTour(b.dataset.tour); return; }
+  if (b.id === "logout") { signOut(); render(); return; }
+  if (b.dataset.filter) { FILTER = b.dataset.filter; render(); return; }
+  if (b.id === "add-fam") { ADDING = true; render(); return; }
+  if (b.id === "cancel-fam") { ADDING = false; render(); return; }
+  if (b.dataset.fam) { OPEN_FAM = b.dataset.fam; EDIT_FAM = false; render(); scrollTo(0, 0); return; }
+  if (b.id === "back") { OPEN_FAM = null; render(); return; }
+  if (b.id === "edit") { EDIT_FAM = true; render(); return; }
+  if (b.id === "ef-cancel") { EDIT_FAM = false; render(); return; }
+  if (b.id === "print") { window.print(); return; }
+  if (b.id === "del-fam") {
+    const f = DATA.families.find(x => x.id === OPEN_FAM);
+    if (!confirm(`Удалить «${f.name}» вместе с записями и платежами? Это нельзя отменить.`)) return;
+    remove("families", f.id); OPEN_FAM = null; EDIT_FAM = false; render(); return;
+  }
+  if (b.dataset.st) {                                 // статус записи на опцию
+    const box = b.closest(".opt"), optId = box.dataset.opt, f = DATA.families.find(x => x.id === OPEN_FAM);
+    const cur = DATA.signups.find(s => s.family_id === f.id && s.option_id === optId);
+    if (cur && cur.status === b.dataset.st) { remove("signups", cur.id); return; }     // повторное нажатие — снять отметку
+    upsert("signups", { id: cur ? cur.id : await signupId(f.id, optId), family_id: f.id, option_id: optId, status: b.dataset.st,
+                        adults: cur ? cur.adults : f.adults, children: cur ? cur.children : f.children });
+    return;
+  }
+  if (b.dataset.delpay) {
+    const p = DATA.payments.find(x => x.id === b.dataset.delpay);
+    if (confirm(`Удалить платёж ${money(+p.amount, p.currency)}? Это нельзя отменить.`)) remove("payments", p.id);
+    return;
+  }
+  if (b.id === "pay-all" || b.id === "pay-back") {
+    const c = famCalc(DATA.families.find(x => x.id === OPEN_FAM));
+    $("p-amount").value = b.id === "pay-all" ? c.due : c.due; $("p-cur").value = SYM(); $("p-cred-box").hidden = true;
+    $("pay").requestSubmit(); return;
+  }
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "search") { SEARCH = e.target.value; const pos = e.target.selectionStart; render(); const s = $("search"); if (s) { s.focus(); s.setSelectionRange(pos, pos); } }
+  if (e.target.id === "p-cur") $("p-cred-box").hidden = e.target.value === SYM();
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "p-cur") $("p-cred-box").hidden = e.target.value === SYM();
+  if (e.target.matches("[data-pa], [data-pc]")) {     // сколько человек из семьи едет на опцию
+    const optId = e.target.closest(".opt").dataset.opt;
+    const s = DATA.signups.find(x => x.family_id === OPEN_FAM && x.option_id === optId); if (!s) return;
+    const v = Math.max(0, Math.min(30, parseInt(e.target.value, 10) || 0));
+    upsert("signups", { ...s, [e.target.matches("[data-pa]") ? "adults" : "children"]: v });
+  }
+});
+document.addEventListener("submit", e => {
+  e.preventDefault();
+  const f = e.target;
+  if (f.id === "new-fam") {
+    const name = $("nf-name").value.trim(); if (!name) return;
+    const id = crypto.randomUUID();
+    upsert("families", { id, name, adults: +$("nf-a").value || 0, children: +$("nf-c").value || 0 });
+    ADDING = false; OPEN_FAM = id; render(); scrollTo(0, 0);
+  }
+  if (f.id === "edit-fam") {
+    const old = DATA.families.find(x => x.id === OPEN_FAM);
+    upsert("families", { ...old, name: $("ef-name").value.trim() || old.name, adults: +$("ef-a").value || 0, children: +$("ef-c").value || 0, note: $("ef-note").value.trim() || null });
+    EDIT_FAM = false; render();
+  }
+  if (f.id === "pay") {
+    const amount = parseFloat($("p-amount").value), cur = $("p-cur").value, err = $("p-err");
+    const credited = cur === SYM() ? amount : parseFloat($("p-cred").value);
+    if (!amount) { err.textContent = "Введите сумму."; err.hidden = false; return; }
+    if (cur !== SYM() && isNaN(credited)) { err.textContent = `Платёж в ${cur}: укажите, сколько это в ${SYM()}.`; err.hidden = false; $("p-cred").focus(); return; }
+    upsert("payments", { id: crypto.randomUUID(), family_id: OPEN_FAM, amount, currency: cur, credited, paid_at: new Date().toISOString() });
+  }
+});
+
+/* ---------- запуск ---------- */
+function openTour(id) {
+  TOUR_ID = id; localStorage.setItem("guideTour", id);
+  history.replaceState(null, "", "guide.html?tour=" + id);
+  VIEW = "families"; OPEN_FAM = null; FILTER = "all"; SEARCH = "";
+  loadLocal(); render();                              // сразу показываем копию с телефона
+  QUEUE.length ? flush() : pull();                    // потом — свежее из базы
+}
+function boot() {
+  if (SESSION && TOUR_ID) openTour(TOUR_ID); else render();
+}
+boot();
+</script>
+</body>
+</html>
