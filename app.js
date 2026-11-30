@@ -746,6 +746,11 @@ function renderToday() {
         </div>
       </article>`;
     html += `<div class="stack">
+      <nav class="day-nav" aria-label="${tx("k81")}">
+        <button type="button" class="nav-btn" ${prev ? `data-pv="${prev.date}"` : "disabled"} aria-label="${tx("k82")}">←</button>
+        <div class="day-dots">${TOUR.days.map((x, i) => `<button type="button" class="dot-btn" data-pv="${x.date}" aria-label="${tx("dayN", i + 1)}" ${i === idx ? 'aria-current="true"' : ""}>${i + 1}</button>`).join("")}</div>
+        <button type="button" class="nav-btn" ${next ? `data-pv="${next.date}"` : "disabled"} aria-label="${tx("k83")}">→</button>
+      </nav>
       <div class="day-head"><span class="eyebrow">${tx("k91", idx + 1, TOUR.days.length, wday(d.date), fmt(d.date))}</span><h2>${esc(d.title)}</h2>${wxLine(d.date)}</div>
       ${FL_TEST !== null ? `<p class="pill todo">${tx("k75", legsOf(TOUR.flights.out)[0].no, FL_TEST || tx("k74"))}</p>` : ""}
       ${idx === 0 ? `<article class="card airport-card"><h3>${tx("rtAirport")}</h3>${airportHtml()}${airportTip()}</article>${flightRouteHtml("out", true)}` : ""}
@@ -759,7 +764,6 @@ function renderToday() {
       ${next ? `<button type="button" class="card next-card" data-pv="${next.date}"><span class="eyebrow">${today === real ? tx("k85") : tx("k83")} · ${fmt(next.date)} →</span><h3>${esc(next.title)}</h3>
         <p class="muted small">${tx("k88", next.meeting.time ? esc(next.meeting.time) : esc(waText(next.meeting).replace(tx("k86"), tx("k87"))))}</p></button>` : ""}
       <a class="btn ghost" href="#help">${tx("k92")}</a>
-      ${dayStripHtml(today)}
     </div>`;
   } else if (today < TOUR.start) {
     const n = daysBetween(today, TOUR.start);
@@ -797,7 +801,7 @@ function renderToday() {
   $("#v-today").innerHTML = html;
   openRt.forEach(([k, o]) => { const el = $("#v-today details.flroute." + k); if (el) el.open = o; });
   // Длинный тур: прокручиваем полосу дней так, чтобы текущий день был по центру
-  const cur = $("#v-today .day-card[aria-current]");
+  const cur = $("#v-today .dot-btn[aria-current]");
   if (cur) { const bar = cur.parentElement; bar.scrollLeft = cur.offsetLeft - bar.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2; }
 }
 
