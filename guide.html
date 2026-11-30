@@ -102,6 +102,12 @@
     .top, .tabs, .chips, .btn, .toast, .noprint { display: none !important; }
     body { background: #fff; padding: 0; } .card { box-shadow: none; padding: 0; }
   }
+/* иконки вместо эмодзи (icons.js) */
+.ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ic-ok { color: #1E7A46; } .ic-bad { color: #B42318; } .ic-late { color: #B4530A; } .ic-none { color: #9AA0AA; }
+.ic-opt { color: #6b4fa0; } .ic-warn { color: #9A5B00; } .ic-sun { color: #C27A00; }
+.ic-num { display: inline-grid; place-items: center; width: 1.45em; height: 1.45em; border-radius: 50%; background: var(--accent); color: #fff;
+  font-size: .78em; font-weight: 700; line-height: 1; vertical-align: .08em; margin-right: .1em; }
 </style>
 </head>
 <body>
@@ -118,6 +124,7 @@
 </nav>
 <div class="toast" id="toast" role="status" hidden></div>
 
+<script src="/icons.js"></script>
 <script src="sb.js"></script>
 <script>
 /* =========================================================

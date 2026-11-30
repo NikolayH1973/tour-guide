@@ -1693,7 +1693,7 @@ function renderTools() {
           ${installHtml()}
         </article>`}
     <details class="card guide">
-      <summary>${tx("k345")} <span class="small muted">${tx("k346")}</span></summary>
+      <summary>${tx("k345")}</summary>
       <ul class="items small">
         <li><span>${tx("k347")}</span></li>
         <li><span>${tx("k348", TOUR.days.length, plural(TOUR.days.length, tx("k93"), tx("k94"), tx("k95")))}</span></li>
