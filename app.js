@@ -188,6 +188,32 @@ async function suRpc(fn, body) {
 const suPrice = (o, a, c) => !o || !o.price || o.price.adult == null ? null : a * o.price.adult + c * (o.price.child != null ? o.price.child : o.price.adult);
 const suMoney = n => optSym() + (Math.round(n * 100) / 100).toLocaleString("ru-RU");
 const suPick = id => SU.draft.picks[id] || null;                       // { status, adults, children } или null
+// Оплата по опциям — ТА ЖЕ логика, что famAlloc в guide.html (менять вместе!):
+// платёж за опцию идёт в неё (лишнее — в общий остаток), общий платёж закрывает опции по дате.
+// Считаем по записям с сервера (то, что видит гид), а не по черновику.
+// Возвращает { option_id: { price, paid, left } } или null, если сервер ещё не прислал платежи.
+function suAlloc() {
+  const sv = SU.server; if (!sv || !Array.isArray(sv.payments)) return null;
+  const r = {};
+  const yes = (sv.signups || []).filter(s => s.status === "yes").map(s => ({ s, o: TOUR.options.find(o => o.id === s.option_id) }))
+    .filter(x => x.o && suPrice(x.o, x.s.adults, x.s.children) != null)
+    .sort((x, y) => String(x.o.date || "").localeCompare(String(y.o.date || "")));
+  yes.forEach(({ s, o }) => { r[o.id] = { price: suPrice(o, s.adults, s.children), paid: 0 }; });
+  let pool = 0;
+  sv.payments.forEach(p => { const x = p.option_id && r[p.option_id]; if (x) x.paid += +p.credited; else pool += +p.credited; });
+  yes.forEach(({ o }) => { const x = r[o.id]; if (x.paid > x.price) { pool += x.paid - x.price; x.paid = x.price; } });
+  if (pool > 0) yes.forEach(({ o }) => { const x = r[o.id], add = Math.min(pool, x.price - x.paid); x.paid += add; pool -= add; });
+  if (pool < 0) yes.slice().reverse().forEach(({ o }) => { const x = r[o.id], sub = Math.min(-pool, x.paid); x.paid -= sub; pool += sub; });
+  Object.values(r).forEach(x => { x.paid = Math.round(x.paid * 100) / 100; x.left = Math.round((x.price - x.paid) * 100) / 100; });
+  return r;
+}
+// Строка оплаты одной опции для туриста
+function suPayLine(id) {
+  if (SU.pending) return "";                          // запись ещё не дошла до гида — про оплату рано
+  const al = suAlloc(), x = al && al[id]; if (!x) return "";
+  if (x.left <= 0) return `<span class="su-pay ok">${tx("suOptPaid")}</span>`;
+  return `<span class="su-pay due">${x.paid > 0 ? tx("suOptPart", suMoney(x.paid), suMoney(x.left)) : tx("suOptToPay", suMoney(x.left))}</span>`;
+}
 // Сводка вверху раздела: на что записаны и сколько к оплате
 function suSumHtml() {
   if (!SU_ON) return "";
@@ -204,7 +230,10 @@ function suSumHtml() {
   </div>`;
 }
 // Пометка в свёрнутой карточке опции
-const suBadge = id => { const p = suPick(id); return !SU_ON || !p ? "" : p.status === "yes" ? `<span class="su-badge yes">${tx("suBadgeYes")}</span>` : `<span class="su-badge maybe">${tx("suBadgeMaybe")}</span>`; };
+const suBadge = id => { const p = suPick(id); if (!SU_ON || !p) return "";
+  if (p.status !== "yes") return `<span class="su-badge maybe">${tx("suBadgeMaybe")}</span>`;
+  const al = suAlloc(), x = al && al[id];
+  return `<span class="su-badge yes">${tx("suBadgeYes")}${x && x.left <= 0 && !SU.pending ? " · " + tx("suBadgePaid") : ""}</span>`; };
 // Блок записи внизу раскрытой карточки опции
 function suOptHtml(o) {
   if (!SU_ON) return "";
@@ -229,7 +258,8 @@ function suOptHtml(o) {
     const pp = suPrice(o, p.adults, p.children);
     body = `<div class="su-done${SU_JUST === o.id ? " just" : ""}">
         <b>${tx("suJoined", esc(o.title))}</b>
-        <span class="small">${suPpl(p.adults, p.children)}${pp != null ? " · " + suMoney(pp) : ""} · ${SU.pending ? tx("suPendingShort") : tx("suGot")}</span></div>
+        <span class="small">${suPpl(p.adults, p.children)}${pp != null ? " · " + suMoney(pp) : ""} · ${SU.pending ? tx("suPendingShort") : tx("suGot")}</span>
+        ${suPayLine(o.id)}</div>
       ${errHtml}
       <div class="btn-row"><button type="button" class="btn ghost" data-su-act="edit" data-o="${esc(o.id)}">${tx("suChangePpl")}</button>
       <button type="button" class="btn ghost" data-su-act="drop" data-o="${esc(o.id)}">${tx("suDrop")}</button></div>`;
