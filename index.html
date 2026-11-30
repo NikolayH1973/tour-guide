@@ -556,6 +556,23 @@ nav.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--a
 .su-done { border-radius: 14px; }
 .big-num { font-weight: 800; letter-spacing: -0.03em; }
 
+/* «Сегодня» в поездке (шаг 2): заголовок дня без карточки, крупная карточка «Сбор», план дня отдельно */
+.day-head { display: flex; flex-direction: column; gap: 4px; padding: 2px 4px; }
+.day-head h2 { font-size: 1.5rem; }
+.meet-card { gap: 6px; }
+.mc-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.soon { font-size: .82rem; font-weight: 700; color: #7A4800; background: #FFE2AE; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.mc-time { font-family: var(--font-display); font-weight: 800; font-size: 2.6rem; line-height: 1; letter-spacing: -0.03em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.mc-place { font-weight: 600; font-size: 1.05rem; line-height: 1.35; }
+.meet-card .btn-row { margin-top: 6px; }
+.meet-card .btn-row:has(> :only-child) { grid-template-columns: 1fr; }
+.day-card[aria-current="true"] { background: var(--accent); color: #fff; }
+.day-card[aria-current="true"] .dn, .day-card[aria-current="true"] .dd { color: rgba(255,255,255,.85); }
+/* подсказка «На экран Домой» */
+.install-hint { gap: 12px; }
+.ih-row { display: flex; gap: 12px; align-items: flex-start; }
+.ih-ic { flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 1.2rem; }
+.ih-row h3 { margin-bottom: 2px; }
 /* иконки вместо эмодзи (icons.js) */
 .ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ic-ok { color: #1E7A46; } .ic-bad { color: #B42318; } .ic-late { color: #B4530A; } .ic-none { color: #9AA0AA; }
@@ -587,7 +604,7 @@ nav.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--a
   <section class="view" id="v-quiz" aria-label="Викторина" data-i18n-aria="aria.7"></section>
   <section class="view" id="v-cards" aria-label="Тренажёр фраз" data-i18n-aria="aria.8"></section>
 
-  <footer class="note"><span data-i18n="ui.footer">Неофициальный помощник, сделан участником поездки. Порядок экскурсий может меняться — главное слово за гидом. Прогноз погоды:</span> <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a></footer>
+  <footer class="note"><span data-i18n="ui.footer">Порядок экскурсий может меняться — главное слово за гидом. Прогноз погоды:</span> <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a></footer>
 </div>
 
 <div class="taxi" id="taxi" role="dialog" aria-modal="true" aria-label="Крупная карточка" data-i18n-aria="aria.9">

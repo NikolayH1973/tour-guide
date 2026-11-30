@@ -689,6 +689,32 @@ function flightRouteHtml(kind, open) {
 }
 
 let RT_DAY = null;
+// Сколько минут прошло с полуночи по времени места поездки (для «через 45 мин»)
+function nowMinIn(tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date()).map(x => [x.type, x.value]));
+  return +p.hour * 60 + +p.minute;
+}
+// Лента «Дни поездки» — одна и та же до поездки и во время неё; текущий день подсвечен
+function dayStripHtml(curDate) {
+  const wdS = iso => new Intl.DateTimeFormat(document.documentElement.lang || "ru", { weekday: "short" }).format(parse(iso));
+  return `<article class="card">
+    <div class="row-head"><h3>${tx("daysTitle")}</h3>${TOUR.days.length > 3 ? `<span class="small muted">${tx("daysSwipe")}</span>` : ""}</div>
+    <div class="day-strip${TOUR.days.length <= 3 ? " few" : ""}">${TOUR.days.map((d, i) =>
+      `<button type="button" class="day-card" data-pv="${d.date}"${d.date === curDate ? ' aria-current="true"' : ""}><span class="dn">${tx("dayN", i + 1)}</span><span class="dd">${wdS(d.date)}, ${fmt(d.date)}</span><b>${esc(d.title || "")}</b></button>`).join("")}</div>
+  </article>`;
+}
+// Подсказка «Поставьте на экран Домой»: только в браузере телефона, пока не установлено, и не чаще раза в 3 дня после «Не сейчас».
+// Зачем: Safari на iPhone стирает память сайта через 7 дней без захода — вместе с записями на опции.
+function installHintHtml() {
+  const standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  if (standalone || !/iPhone|iPad|Android/i.test(navigator.userAgent) || Date.now() < store.get("installLater", 0)) return "";
+  return `<article class="card install-hint">
+    <div class="ih-row"><span class="ih-ic" aria-hidden="true">📲</span><div><h3>${tx("ihTitle")}</h3><p class="small muted">${tx("ihText")}</p></div></div>
+    <div class="btn-row"><a class="btn" href="#tools" data-go="tools">${tx("ihHow")}</a><button type="button" class="btn ghost" id="ih-later">${tx("ihLater")}</button></div>
+  </article>`;
+}
+
 function renderToday() {
   const real = tripToday();
   const today = preview || real;
@@ -701,33 +727,39 @@ function renderToday() {
 
   if (idx >= 0) {
     const d = TOUR.days[idx], prev = TOUR.days[idx - 1], next = TOUR.days[idx + 1];
+    // «Через сколько сбор» — только для настоящего «сегодня» (не в просмотре другого дня) и если до сбора меньше 12 часов
+    const mt = d.meeting.time, toM = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+    let soon = "";
+    if (today === real && /^\d{1,2}:\d{2}$/.test(mt || "")) {
+      const diff = toM(mt) - nowMinIn(TOUR.tz);
+      if (diff > 0 && diff <= 720) soon = diff < 60 ? tx("inMin", diff) : diff % 60 ? tx("inHM", Math.floor(diff / 60), diff % 60) : tx("inH", diff / 60);
+      else if (diff <= 0 && diff > -30) soon = tx("meetNow");
+    }
+    const mapQ = d.meeting.place ? encodeURIComponent(d.meeting.place) : "";
+    const meetCard = idx === 0 && !mt ? "" : `<article class="card now meet-card">
+        <div class="mc-top"><span class="eyebrow">${tx("k84")}</span>${soon ? `<span class="soon">${soon}</span>` : ""}</div>
+        ${mt ? `<span class="mc-time">${esc(mt)}</span>` : ""}
+        <p class="mc-place">${placeHtml(d.meeting)}</p>
+        <div class="btn-row">
+          ${mapQ ? `<a class="btn" href="https://www.google.com/maps/search/?api=1&query=${mapQ}" target="_blank" rel="noopener">📍 ${tx("onMap")}</a>` : ""}
+          ${TOUR.guide.phone ? `<a class="btn${mapQ ? " ghost" : ""}" href="${waHref(TOUR.guide.phone)}" target="_blank" rel="noopener">💬 ${tx("k89")}</a>` : ""}
+        </div>
+      </article>`;
     html += `<div class="stack">
-      <nav class="day-nav" aria-label="${tx("k81")}">
-        <button type="button" class="nav-btn" ${prev ? `data-pv="${prev.date}"` : "disabled"} aria-label="${tx("k82")}">←</button>
-        <div class="day-dots">${TOUR.days.map((x, i) => `<button type="button" class="dot-btn" data-pv="${x.date}" aria-label="${tx("dayN", i + 1)}" ${i === idx ? 'aria-current="true"' : ""}>${i + 1}</button>`).join("")}</div>
-        <button type="button" class="nav-btn" ${next ? `data-pv="${next.date}"` : "disabled"} aria-label="${tx("k83")}">→</button>
-      </nav>
-      <p class="hint">${tx("k90")}</p>
+      <div class="day-head"><span class="eyebrow">${tx("k91", idx + 1, TOUR.days.length, wday(d.date), fmt(d.date))}</span><h2>${esc(d.title)}</h2>${wxLine(d.date)}</div>
       ${FL_TEST !== null ? `<p class="pill todo">${tx("k75", legsOf(TOUR.flights.out)[0].no, FL_TEST || tx("k74"))}</p>` : ""}
       ${idx === 0 ? `<article class="card airport-card"><h3>${tx("rtAirport")}</h3>${airportHtml()}${airportTip()}</article>${flightRouteHtml("out", true)}` : ""}
       ${idx === TOUR.days.length - 1 ? flightRouteHtml("back", true) : ""}
-      <article class="card now">
-        <span class="pill gold">${tx("k91", idx + 1, TOUR.days.length, wday(d.date), fmt(d.date))}</span>
-        <h2>${esc(d.title)}</h2>
-        ${wxLine(d.date)}
-        ${idx === 0 && !d.meeting.time ? "" : `<div class="meet">
-          <span class="time">${d.meeting.time ? esc(d.meeting.time) : tx("k84")}</span>
-          ${placeHtml(d.meeting)}
-        </div>`}
+      ${meetCard}
+      <article class="card">
+        <h3>${tx("dayPlan")}</h3>
         ${dayItems(d)}
         ${d.tip ? `<p class="tip">${esc(d.tip)}</p>` : ""}
       </article>
       ${next ? `<button type="button" class="card next-card" data-pv="${next.date}"><span class="eyebrow">${today === real ? tx("k85") : tx("k83")} · ${fmt(next.date)} →</span><h3>${esc(next.title)}</h3>
         <p class="muted small">${tx("k88", next.meeting.time ? esc(next.meeting.time) : esc(waText(next.meeting).replace(tx("k86"), tx("k87"))))}</p></button>` : ""}
-      <div class="btn-row">
-        ${TOUR.guide.phone ? `<a class="btn" href="${waHref(TOUR.guide.phone)}" target="_blank" rel="noopener">${tx("k89")}</a>` : ""}
-        <a class="btn ghost" href="#help">${tx("k92")}</a>
-      </div>
+      <a class="btn ghost" href="#help">${tx("k92")}</a>
+      ${dayStripHtml(today)}
     </div>`;
   } else if (today < TOUR.start) {
     const n = daysBetween(today, TOUR.start);
@@ -753,22 +785,19 @@ function renderToday() {
         ${cnt < list.length ? `<p class="small">${tx("k98", esc(list.find((_, i) => !done.includes(i))))}</p>` : `<p class="small">${tx("k99")}</p>`}
         <a class="btn ghost" href="#tools">${tx("k106")}</a>
       </article>
-      <article class="card">
-        <div class="row-head"><h3>${tx("daysTitle")}</h3>${TOUR.days.length > 3 ? `<span class="small muted">${tx("daysSwipe")}</span>` : ""}</div>
-        <div class="day-strip${TOUR.days.length <= 3 ? " few" : ""}">${TOUR.days.map((d, i) =>
-          `<button type="button" class="day-card" data-pv="${d.date}"><span class="dn">${tx("dayN", i + 1)}</span><span class="dd">${new Intl.DateTimeFormat(document.documentElement.lang || "ru", { weekday: "short" }).format(parse(d.date))}, ${fmt(d.date)}</span><b>${esc(d.title || "")}</b></button>`).join("")}</div>
-      </article>
+      ${dayStripHtml(null)}
     </div>`;
   } else {
     html += `<article class="card"><h2>${tx("k108")}</h2><p>${tx("k109", TOUR.city.name)}</p></article>`;
   }
+  html = installHintHtml() + html;
   // Турист раскрыл/свернул маршрут — обновление статуса (раз в 5 мин) не должно это сбрасывать. Только для того же дня.
   const openRt = RT_DAY === today ? [...document.querySelectorAll("#v-today details.flroute")].map(x => [x.classList.contains("fr-out") ? "fr-out" : "fr-back", x.open]) : [];
   RT_DAY = today;
   $("#v-today").innerHTML = html;
   openRt.forEach(([k, o]) => { const el = $("#v-today details.flroute." + k); if (el) el.open = o; });
   // Длинный тур: прокручиваем полосу дней так, чтобы текущий день был по центру
-  const cur = $("#v-today .dot-btn[aria-current]");
+  const cur = $("#v-today .day-card[aria-current]");
   if (cur) { const bar = cur.parentElement; bar.scrollLeft = cur.offsetLeft - bar.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2; }
 }
 
@@ -1869,6 +1898,7 @@ document.addEventListener("click", e => {
   // «Призрачный» click сразу после перехода по pointerup может попасть в кнопку нового экрана — гасим его
   if (Date.now() - lastTapNav < 350) { e.preventDefault(); return; }
   if (e.target.closest("[data-more-cats]")) { moreCats = !moreCats; renderPlaces(); return; }
+  if (e.target.closest("#ih-later")) { store.set("installLater", Date.now() + 3 * 864e5); renderToday(); return; }
   const pv = e.target.closest("[data-pv]");
   if (pv) { preview = pv.dataset.pv; renderToday(); renderProgram(); renderPlaces(); window.scrollTo(0, 0); return; }
   if (e.target.closest("#pv-exit")) { preview = null; renderToday(); renderProgram(); renderPlaces(); return; }
