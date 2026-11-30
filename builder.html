@@ -20,6 +20,13 @@ label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:10px;
 input, textarea, select { display:block; width:100%; margin-top:4px; font:inherit; color:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; }
 textarea { resize: vertical; }
 #src { min-height: 220px; font-size: .95rem; }
+/* подсказки в полях — светлые и курсивом, чтобы не путать с введённым текстом (Николай нажал «Разобрать» на пустом поле) */
+input::placeholder, textarea::placeholder { color: #a3a9b4; font-style: italic; opacity: 1; }
+.manual { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }
+label.inline { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+label.inline input { width: 80px; margin: 0; }
+.day-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.day-tools .danger { border-color: var(--err); color: var(--err); background: transparent; }
 .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
 button { font:inherit; font-weight:600; padding:10px 18px; border-radius:10px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; min-height:44px; }
 button.ghost { background:transparent; color:var(--accent); }
@@ -176,9 +183,13 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
   <section class="card step" id="step-text">
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">1</span><span class="step-t">Текст программы</span><span class="step-s" id="st-text"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
-      <p class="muted">Подойдёт текст со Штурмана, из Word или WhatsApp — вместе с карточкой выезда (даты, гид, рейсы). Дни должны начинаться словами «ДЕНЬ 1.» или «ДНИ 2–3.»</p>
-      <textarea id="src" placeholder="ДЕНЬ 1. Тель-Авив – Рим&#10;Вылет в Рим. Обзорная экскурсия. Размещение, 3 ночи в Риме.&#10;ДЕНЬ 2. Ватикан&#10;Музеи Ватикана (за дополнительную плату)…"></textarea>
+      <p class="muted"><b>Есть готовая программа</b> (со Штурмана, из Word или WhatsApp)? Вставьте её сюда вместе с карточкой выезда (даты, гид, рейсы) — конструктор сам разложит её по дням. Дни должны начинаться словами «ДЕНЬ 1.» или «ДНИ 2–3.»</p>
+      <textarea id="src" placeholder="Вставьте текст программы. Например:&#10;&#10;ДЕНЬ 1. Тель-Авив – Рим&#10;Вылет в Рим. Обзорная экскурсия…&#10;ДЕНЬ 2. Ватикан&#10;Музеи Ватикана (за дополнительную плату)…"></textarea>
       <div class="row"><button id="parse">Разобрать по дням</button></div>
+      <div class="manual">
+        <p class="muted"><b>Программы нет — заполню сам.</b> Конструктор создаст пустые дни; название, описание и опции каждого дня впишете в шаге 6.</p>
+        <div class="row"><label class="inline">Дней в туре <input id="man-n" type="number" min="1" max="40" value="7"></label><button type="button" class="ghost" id="manual">Заполнить вручную</button></div>
+      </div>
       <div id="checks-card" hidden><div id="checks"></div></div>
     </div>
   </section>
@@ -187,8 +198,8 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">2</span><span class="step-t">Поездка</span><span class="step-s" id="st-trip"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
       <div class="grid">
-        <label>Название тура<input id="f-title" placeholder="Рим и Ватикан"></label>
-        <label>Агентство<input id="f-agency" placeholder="Метрополь-Каспи"></label>
+        <label>Название тура<input id="f-title" placeholder="например, Рим и Ватикан"></label>
+        <label>Агентство<input id="f-agency" placeholder="например, Пример-Тур"></label>
       </div>
       <div class="grid dates">
         <label>Начало<input id="f-start" type="date"></label>
@@ -420,9 +431,10 @@ function renderDays() {
           <button type="button" class="ico" data-del-it="${k}" title="Удалить пункт" aria-label="Удалить пункт">✕</button>
         </div>`).join("")}
       </div>
-      <button type="button" class="ghost" data-add-it="${i}" style="margin-top:6px">+ пункт</button>
+      <div class="day-tools"><button type="button" class="ghost" data-add-it="${i}">+ пункт</button>
+        <button type="button" class="ghost danger" data-del-day="${i}">Удалить день</button></div>
     </div>`;
-  }).join("");
+  }).join("") + `<button type="button" class="ghost" id="add-day" style="margin-top:10px">+ день</button>`;
   renderOpts();
 }
 
@@ -504,6 +516,20 @@ document.addEventListener("input", e => {
   refreshDayTags();
 });
 document.addEventListener("click", e => {
+  if (e.target.closest("#add-day")) {
+    const last = parsed.days[parsed.days.length - 1];
+    parsed.days.push({ from: last ? last.to + 1 : 1, to: last ? last.to + 1 : 1, title: "", lines: [], items: [] });
+    OPEN_DAY = parsed.days.length - 1; renderDays(); fillEnd(); saveSoon();
+    const t = document.querySelector('.day-open [data-f="title"]'); if (t) t.focus();
+    return;
+  }
+  const dd = e.target.closest("[data-del-day]");
+  if (dd) {
+    const k = +dd.dataset.delDay, d = parsed.days[k];
+    if ((d.title || d.items.length) && !confirm(`Удалить день ${d.from}${d.title ? " «" + d.title + "»" : ""}? Его пункты и опции пропадут.`)) return;
+    parsed.days.splice(k, 1); renumberDays(); OPEN_DAY = -1; renderDays(); fillEnd(); saveSoon();
+    return;
+  }
   const row = e.target.closest("[data-day]");
   if (row) { OPEN_DAY = +row.dataset.day; renderDays(); const el = $("dayrow-" + (OPEN_DAY >= 0 ? OPEN_DAY : row.id.split("-")[1])); if (el) el.scrollIntoView({ block: "nearest" }); saveSoon(); return; }
   const box = e.target.closest(".day-open"); if (!box) return;
@@ -590,6 +616,10 @@ function chainDates(legs) {
 }
 
 $("parse").addEventListener("click", () => {
+  if (!$("src").value.trim()) {
+    $("checks").innerHTML = `<div class="check err">Поле пустое — вставьте текст программы. Или ниже нажмите «Заполнить вручную».</div>`;
+    $("checks-card").hidden = false; $("src").focus(); return;
+  }
   const dep = parseDeparture($("src").value);
   parsed = parseProgram(dep.text);
   applyDeparture(dep);
@@ -610,6 +640,20 @@ $("parse").addEventListener("click", () => {
   OPEN_DAY = -1; renderDays(); fillEnd(); checkHotels(); saveNow();
   $("checks-card").scrollIntoView({ behavior: "smooth" });
 });
+
+$("manual").addEventListener("click", () => {
+  const n = Math.max(1, Math.min(40, parseInt($("man-n").value, 10) || 7));
+  if (parsed && parsed.days.some(d => d.title || d.items.length) && !confirm("Программа уже заполнена. Начать с пустых дней? Текущие дни пропадут.")) return;
+  parsed = { days: Array.from({ length: n }, (_, i) => ({ from: i + 1, to: i + 1, title: "", lines: [], items: [] })),
+             sec: { included: [], notIncluded: [], info: [] }, preface: [], declared: n, manual: true };
+  $("checks").innerHTML = `<div class="check ok">Создано пустых дней: ${n}. Укажите даты в шаге 2, потом заполните каждый день в шаге 6 — дни можно добавлять и удалять.</div>`;
+  $("checks-card").hidden = false;
+  document.querySelectorAll(".step:not(#step-text), #actions").forEach(el => el.hidden = false);
+  OPEN_DAY = 0; renderDays(); fillEnd(); saveNow();
+  $("checks-card").scrollIntoView({ behavior: "smooth" });
+});
+// Дни пронумерованы подряд (диапазоны «ДНИ 2–3» сохраняют свою длину) — после добавления/удаления
+function renumberDays() { let n = 1; parsed.days.forEach(d => { const len = d.to - d.from; d.from = n; d.to = n + len; n = d.to + 1; }); }
 
 // Поля, которые человек ввёл сам на этой странице. Значения, которые браузер вернул
 // после обновления страницы, сюда не попадают — их можно перезаписать данными из текста.
