@@ -753,9 +753,9 @@ function renderToday() {
         <a class="btn ghost" href="#tools">${tx("k106")}</a>
       </article>
       <article class="card">
-        <h3>${tx("k107")}</h3>
-        <div class="day-grid">${TOUR.days.map((d, i) => { const dt = parse(d.date);
-          return `<button type="button" class="day-tile" data-pv="${d.date}" aria-label="${tx("k100", i + 1, dt.getDate() + "." + String(dt.getMonth() + 1).padStart(2, "0"))}"><b>${i + 1}</b><span>${dt.getDate()}.${String(dt.getMonth() + 1).padStart(2, "0")}</span></button>`; }).join("")}</div>
+        <div class="row-head"><h3>${tx("daysTitle")}</h3>${TOUR.days.length > 3 ? `<span class="small muted">${tx("daysSwipe")}</span>` : ""}</div>
+        <div class="day-strip${TOUR.days.length <= 3 ? " few" : ""}">${TOUR.days.map((d, i) =>
+          `<button type="button" class="day-card" data-pv="${d.date}"><span class="dn">${tx("dayN", i + 1)}</span><span class="dd">${new Intl.DateTimeFormat(document.documentElement.lang || "ru", { weekday: "short" }).format(parse(d.date))}, ${fmt(d.date)}</span><b>${esc(d.title || "")}</b></button>`).join("")}</div>
       </article>
     </div>`;
   } else {

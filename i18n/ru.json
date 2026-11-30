@@ -538,5 +538,7 @@
   "suOptPaid": "💵 Оплачено ✓",
   "suOptToPay": "💵 Оплатить гиду: {0}",
   "suOptPart": "💵 Оплачено {0} · осталось {1}",
-  "suBadgePaid": "оплачено"
+  "suBadgePaid": "оплачено",
+  "daysTitle": "Дни поездки",
+  "daysSwipe": "листайте →"
 }
