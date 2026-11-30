@@ -483,8 +483,13 @@ function renderTotals() {
     </div>
     <div class="card"><h2>По опциям</h2>
       ${OPTS().map(o => { const yes = DATA.signups.filter(s => s.option_id === o.id && s.status === "yes");
-        const n = yes.reduce((a, s) => a + s.adults + s.children, 0), sum = yes.reduce((a, s) => a + (priceOf(o, s.adults, s.children) || 0), 0);
-        return `<div class="li"><span class="grow">${esc(o.title)} <span class="muted">${fmtD(o.date)}</span></span><span class="muted">${n} чел.</span>&nbsp;<b>${money(sum)}</b></div>`; }).join("") || `<p class="muted">Опций нет.</p>`}
+        const sum = yes.reduce((a, s) => a + (priceOf(o, s.adults, s.children) || 0), 0);
+        const A = yes.reduce((n, s) => n + s.adults, 0), C = yes.reduce((n, s) => n + s.children, 0);
+        // Цена линейная (за человека), поэтому расчёт по всей опции = по суммам взрослых и детей
+        return `<div class="li"><span class="grow">${esc(o.title)} <span class="muted">${fmtD(o.date)}</span>
+          <br><span class="muted small">${priceList(o) || "цена не указана"}</span>
+          ${A + C ? `<br><span class="muted small">${priceCalc(o, A, C).replace(/<\/?b>/g, "")}</span>` : `<br><span class="muted small">никто не записан</span>`}</span>
+          <b>${money(sum)}</b></div>`; }).join("") || `<p class="muted">Опций нет.</p>`}
     </div>
     <p class="noprint"><button type="button" class="btn ghost" id="print">🖨 Распечатать / PDF</button></p>`;
 }
