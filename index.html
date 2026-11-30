@@ -500,7 +500,15 @@ footer.note { margin-top: 24px; font-size: .8rem; color: var(--muted); text-alig
 /* ===== Новая основа (30.11): вид, а не раскладка ===== */
 body { letter-spacing: -0.003em; }
 h1, h2 { font-weight: 800; letter-spacing: -0.02em; }
-h1 { font-size: 1.75rem; }
+h1 { font-size: 1.4rem; line-height: 1.15; }   /* 25 px; при «А+» растёт вместе со всем, но не до половины экрана */
+header.top .eyebrow { text-transform: none; letter-spacing: 0; font-size: .82rem; font-weight: 500; }
+/* дни поездки — ровная сетка плиток */
+.day-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: 8px; }
+.day-tile { min-height: 60px; border: 0; border-radius: 14px; background: var(--bg); color: var(--ink); font: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 6px 4px; }
+.day-tile b { font-family: var(--font-display); font-size: 1.15rem; line-height: 1.1; }
+.day-tile span { font-size: .75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.day-tile:active { background: var(--accent-soft); }
 h3 { font-family: var(--font-display); font-weight: 700; }
 .eyebrow { text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; font-weight: 600; }
 /* карточки: без рамок, мягкая тень, большое скругление */
@@ -508,10 +516,10 @@ h3 { font-family: var(--font-display); font-weight: 700; }
 .clock { border: 0; border-radius: 14px; box-shadow: var(--shadow); }
 /* «главная» карточка (сейчас / отель / сводка): тёмная, как на макете.
    Внутри переопределяем переменные — всё содержимое само становится светлым на тёмном */
-.card.now { background: var(--dark); border: 0; color: #fff;
-  --surface: var(--dark-2); --bg: var(--dark-2); --ink: #fff; --muted: var(--dark-muted); --line: var(--dark-line);
-  --gold: #FFC46B; --gold-soft: #2E2516; }
-.card.now a:not(.btn) { color: #fff; }
+/* «главная» карточка (до вылета / сейчас / отель): светлая, с лёгким оттенком цвета агентства.
+   (Тёмный вариант Николаю не понравился — 30.11.) */
+.card.now { background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--surface); border: 0; box-shadow: none; }
+.card.now .big-num { color: var(--accent); }
 .day.today { border: 0; box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
 .meet { border-radius: 14px; }
 /* кнопки и «таблетки» */

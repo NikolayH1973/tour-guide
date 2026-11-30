@@ -754,7 +754,8 @@ function renderToday() {
       </article>
       <article class="card">
         <h3>${tx("k107")}</h3>
-        <div class="chips">${TOUR.days.map((d, i) => `<button type="button" class="chip" data-pv="${d.date}">${tx("k100", i + 1, parse(d.date).getDate() + "." + String(parse(d.date).getMonth() + 1).padStart(2, "0"))}</button>`).join("")}</div>
+        <div class="day-grid">${TOUR.days.map((d, i) => { const dt = parse(d.date);
+          return `<button type="button" class="day-tile" data-pv="${d.date}" aria-label="${tx("k100", i + 1, dt.getDate() + "." + String(dt.getMonth() + 1).padStart(2, "0"))}"><b>${i + 1}</b><span>${dt.getDate()}.${String(dt.getMonth() + 1).padStart(2, "0")}</span></button>`; }).join("")}</div>
       </article>
     </div>`;
   } else {
