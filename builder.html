@@ -26,6 +26,11 @@ input::placeholder, textarea::placeholder { color: #a3a9b4; font-style: italic; 
 label.inline { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 label.inline input { width: 80px; margin: 0; }
 .day-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.items-h { margin: 12px 0 4px; font-weight: 600; font-size: .92rem; }
+label.wide { display: block; margin-top: 10px; }
+textarea.grow { resize: none; overflow: hidden; line-height: 1.45; min-height: 2.4em; }
+.item textarea.grow { margin: 0; }
+.opt-add { border-color: #6b4fa0; color: #6b4fa0; }
 .day-tools .danger { border-color: var(--err); color: var(--err); background: transparent; }
 .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
 button { font:inherit; font-weight:600; padding:10px 18px; border-radius:10px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; min-height:44px; }
@@ -115,8 +120,9 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 .item { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; margin-bottom: 6px; background: #fff; }
 .item.is-opt { border-left: 4px solid var(--opt); }
 .item.dragging { opacity: .4; }
-.item input { margin: 0; border: 0; padding: 6px 4px; }
-.item input:focus { outline: none; background: #f6f8fb; }
+.item input, .item textarea { margin: 0; border: 0; padding: 6px 4px; flex: 1; min-width: 0; }
+.item input:focus, .item textarea:focus { outline: none; background: #f6f8fb; }
+.item { align-items: flex-start; } .item .grip { cursor: grab; padding-top: 6px; }
 .grip { cursor: grab; color: var(--muted); font-size: 1.1rem; padding: 0 2px; user-select: none; }
 .ico { all: unset; cursor: pointer; padding: 4px 6px; border-radius: 6px; color: var(--muted); filter: grayscale(1); opacity: .55; }
 .ico:hover, .ico:focus-visible { background: var(--bg); opacity: 1; }
@@ -283,11 +289,14 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
   <section class="card step" id="step-extra" hidden>
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">8</span><span class="step-t">Условия тура</span><span class="step-s" id="st-extra"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
-      <p class="muted">Найдено в тексте. Пока сохраняется в trip.json для будущего экрана «Условия тура».</p>
+      <p class="muted">Туристы видят это в приложении: «Программа» → внизу «Условия тура», оговорки к опциям — во вкладке «Опции». По строке на пункт.</p>
       <div class="grid">
-        <label>Включено<textarea id="f-included" rows="6"></textarea></label>
-        <label>Не включено<textarea id="f-notincluded" rows="6"></textarea></label>
+        <label>Включено<textarea id="f-included" class="grow" rows="4"></textarea></label>
+        <label>Не включено<textarea id="f-notincluded" class="grow" rows="4"></textarea></label>
       </div>
+      <label>Оговорки тура<textarea id="f-terms" class="grow" rows="3" placeholder="Например: Порядок экскурсий может меняться. Компания оставляет за собой право вносить изменения в программу."></textarea></label>
+      <label>Оговорки к опциям за доплату<textarea id="f-opt-terms" class="grow" rows="3" placeholder="Например: Список и цены дополнительных экскурсий могут меняться. Экскурсия может быть отменена, если записалось меньше 20 человек."></textarea></label>
+      <p><button type="button" class="ghost" id="std-terms">Вставить типовые оговорки</button> <span class="muted">— потом поправьте под своё агентство</span></p>
     </div>
   </section>
 
@@ -422,16 +431,20 @@ function renderDays() {
         <label>Сбор<input data-f="time" type="time" value="${esc(d.time || "")}"></label>
         <label>Где сбор<input data-f="place" value="${esc(d.place || "")}" placeholder="Холл отеля"></label>
       </div>
+      <label class="wide">Описание дня — что будет в этот день (абзацы через пустую строку)
+        <textarea data-f="desc" class="grow" rows="3" placeholder="Например: Утром переправа на остров Капри. Прогулка по садам Августа, свободное время…">${esc(d.desc || "")}</textarea></label>
+      <p class="items-h">Пункты дня <span class="muted">— отдельные события: удобно для опций за доплату и вечерних прогулок (необязательно)</span></p>
       <div class="items" data-items="${i}">
-        ${d.items.map((it, k) => `<div class="item${it.opt ? " is-opt" : ""}" draggable="true" data-k="${k}">
-          <span class="grip" title="Перетащите, чтобы поменять порядок" aria-hidden="true">⠿</span>
-          <input data-it="${k}" value="${esc(it.t)}" aria-label="Пункт ${k + 1}">
+        ${d.items.map((it, k) => `<div class="item${it.opt ? " is-opt" : ""}" data-k="${k}">
+          <span class="grip" draggable="true" title="Перетащите, чтобы поменять порядок" aria-hidden="true">⠿</span>
+          <textarea class="grow" rows="1" data-it="${k}" aria-label="Пункт ${k + 1}" placeholder="${it.opt ? "Название экскурсии за доплату" : "Например: Вечером прогулка по набережной"}">${esc(it.t)}</textarea>
           ${it.opt ? `<button type="button" class="opt-price${optPriceShort(it) ? "" : " none"}" data-goopt="${i}:${k}" id="optchip-${i}-${k}" title="Цена и описание — в шаге «Опции за доплату»">${esc(optPriceShort(it) || "цена?")} ›</button>` : ""}
           <button type="button" class="ico${it.opt ? " on" : ""}" data-opt="${k}" title="${it.opt ? "Убрать из опций" : "Сделать опцией за доплату"}" aria-pressed="${it.opt}">🪙</button>
           <button type="button" class="ico" data-del-it="${k}" title="Удалить пункт" aria-label="Удалить пункт">✕</button>
         </div>`).join("")}
       </div>
       <div class="day-tools"><button type="button" class="ghost" data-add-it="${i}">+ пункт</button>
+        <button type="button" class="ghost opt-add" data-add-opt="${i}">+ опция за доплату</button>
         <button type="button" class="ghost danger" data-del-day="${i}">Удалить день</button></div>
     </div>`;
   }).join("") + `<button type="button" class="ghost" id="add-day" style="margin-top:10px">+ день</button>`;
@@ -454,7 +467,7 @@ function optList() {
 function renderOpts() {
   const list = optList(), cur = optCurSymbol();
   $("opts").innerHTML = !list.length
-    ? `<p class="muted">Опций пока нет. Отметьте пункт значком 🪙 в шаге «Программа по дням» — он появится здесь.</p>`
+    ? `<p class="muted">Опций пока нет. Откройте день в шаге 6 «Программа по дням» и нажмите <b>«+ опция за доплату»</b> (или отметьте готовый пункт монеткой 🪙) — опция появится здесь, и тут вы впишете цену и описание.</p>`
     : list.map(({ d, di, it, k }) => {
         const o = it.o || {}, date = dayDate(d);
         return `<div class="opt-ed" data-oi="${di}:${k}">
@@ -462,10 +475,11 @@ function renderOpts() {
           <label>Название для туристов<input data-of="title" value="${esc(o.title != null ? o.title : optTitle(it.t))}"></label>
           <div class="grid">
             <label>Цена, ${esc(cur)}<input data-of="adult" type="number" min="0" step="any" value="${esc(o.adult != null ? o.adult : "")}"></label>
-            <label>Цена для детей до ${esc(val("f-child-age") || "12")} лет, ${esc(cur)} — только если другая<input data-of="child" type="number" min="0" step="any" value="${esc(o.child != null ? o.child : "")}"></label>
+            <label>Цена для детей до ${esc(val("f-child-age") || "12")} лет, ${esc(cur)} <span class="muted">— такая же, если не менять</span><input data-of="child" type="number" min="0" step="any" value="${esc(o.child != null && o.child !== "" ? o.child : (o.adult != null ? o.adult : ""))}"${o.child != null && o.child !== "" ? "" : ' data-same="1"'}></label>
+            <label>Минимум человек, чтобы экскурсия состоялась <span class="muted">— необязательно</span><input data-of="min" type="number" min="1" step="1" value="${esc(o.min || "")}" placeholder="например, 20"></label>
           </div>
           <label>Коротко — одна фраза, чтобы захотелось<input data-of="hook" value="${esc(o.hook || "")}" placeholder="Вечер, который запомнится всей семье"></label>
-          <label>Подробное описание — абзацы через пустую строку<textarea data-of="text" rows="4">${esc(o.text || "")}</textarea></label>
+          <label>Подробное описание — абзацы через пустую строку<textarea data-of="text" class="grow" rows="4">${esc(o.text || "")}</textarea></label>
           <div class="grid">
             <label>Что включено в цену<input data-of="includes" value="${esc(o.includes || "")}" placeholder="билеты и трансфер"></label>
             <label>Для фото и карты — как искать<input data-of="q" value="${esc(o.q || "")}" placeholder="${esc(optTitle(it.t) + (val("f-city") ? ", " + val("f-city") : ""))}"></label>
@@ -484,7 +498,14 @@ document.addEventListener("input", e => {
   const box = e.target.closest(".opt-ed"); if (!box || !e.target.dataset.of) return;
   const [di, k] = box.dataset.oi.split(":").map(Number), it = parsed.days[di].items[k];
   it.o = it.o || {};
-  it.o[e.target.dataset.of] = e.target.value;
+  const f = e.target.dataset.of;
+  if (f === "child") {
+    // равна взрослой → храним «как у взрослого» (пусто): поменяют взрослую — детская пойдёт за ней
+    const same = e.target.value === "" || +e.target.value === +(it.o.adult || NaN);
+    it.o.child = same ? "" : e.target.value;
+    if (same) e.target.dataset.same = "1"; else delete e.target.dataset.same;
+  } else it.o[f] = e.target.value;
+  if (f === "adult") { const ch = box.querySelector('[data-of="child"]'); if (ch && ch.dataset.same) ch.value = e.target.value; }
   // цену видно и в шаге 6 — обновляем там на лету
   const chip = $(`optchip-${di}-${k}`);
   if (chip) { chip.textContent = (optPriceShort(it) || "цена?") + " ›"; chip.classList.toggle("none", !optPriceShort(it)); }
@@ -534,14 +555,20 @@ document.addEventListener("click", e => {
   if (row) { OPEN_DAY = +row.dataset.day; renderDays(); const el = $("dayrow-" + (OPEN_DAY >= 0 ? OPEN_DAY : row.id.split("-")[1])); if (el) el.scrollIntoView({ block: "nearest" }); saveSoon(); return; }
   const box = e.target.closest(".day-open"); if (!box) return;
   const d = parsed.days[+box.dataset.i];
-  const op = e.target.closest("[data-opt]"), del = e.target.closest("[data-del-it]"), add = e.target.closest("[data-add-it]");
+  const op = e.target.closest("[data-opt]"), del = e.target.closest("[data-del-it]"), add = e.target.closest("[data-add-it]"), addO = e.target.closest("[data-add-opt]");
   if (op) { const it = d.items[+op.dataset.opt]; it.opt = !it.opt; }
   else if (del) d.items.splice(+del.dataset.delIt, 1);
   else if (add) d.items.push({ t: "", opt: false });
+  else if (addO) d.items.push({ t: "", opt: true, o: {} });   // опция сразу помечена 🪙 — появится в шаге 7
   else return;
   renderDays(); saveSoon();
-  if (add) { const inputs = document.querySelectorAll(".day-open [data-it]"); inputs[inputs.length - 1].focus(); }
+  if (add || addO) { const inputs = document.querySelectorAll(".day-open [data-it]"); inputs[inputs.length - 1].focus(); }
 });
+// Многострочные поля (.grow) растут вместе с текстом — весь абзац виден сразу
+function autoGrow(el) { el.style.height = "auto"; el.style.height = el.scrollHeight + 2 + "px"; }
+document.addEventListener("input", e => { if (e.target.matches && e.target.matches("textarea.grow")) autoGrow(e.target); });
+new MutationObserver(() => document.querySelectorAll("textarea.grow").forEach(el => { if (!el.dataset.g) { el.dataset.g = 1; autoGrow(el); } }))
+  .observe(document.body, { childList: true, subtree: true });
 // Перетаскивание пунктов внутри дня
 let dragK = null;
 document.addEventListener("dragstart", e => { const it = e.target.closest(".item"); if (!it) return; dragK = +it.dataset.k; it.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
@@ -651,6 +678,11 @@ $("manual").addEventListener("click", () => {
   document.querySelectorAll(".step:not(#step-text), #actions").forEach(el => el.hidden = false);
   OPEN_DAY = 0; renderDays(); fillEnd(); saveNow();
   $("checks-card").scrollIntoView({ behavior: "smooth" });
+});
+$("std-terms").addEventListener("click", () => {
+  const add = (id, lines) => { const el = $(id), have = el.value.trim(); el.value = (have ? have + "\n" : "") + lines.join("\n"); el.dispatchEvent(new Event("input", { bubbles: true })); };
+  add("f-terms", ["Порядок экскурсий может меняться — главное слово за гидом.", "Компания оставляет за собой право вносить изменения в программу."]);
+  add("f-opt-terms", ["Список и цены дополнительных экскурсий могут меняться.", "Экскурсия может быть отменена, если на неё записалось меньше минимального числа человек."]);
 });
 // Дни пронумерованы подряд (диапазоны «ДНИ 2–3» сохраняют свою длину) — после добавления/удаления
 function renumberDays() { let n = 1; parsed.days.forEach(d => { const len = d.to - d.from; d.from = n; d.to = n + len; n = d.to + 1; }); }
@@ -1207,6 +1239,7 @@ function buildTrip() {
       const items = n === d.from ? d.items.filter(it => it.t.trim()) : [{ t: `Продолжение программы: ${d.title}`, opt: false }];
       T.days.push({
         date, title: d.title || `День ${n}`,
+        text: n === d.from ? String(d.desc || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean) : [],
         meeting: d.time || d.place ? { time: d.time || null, place: d.place || "" } : { time: null, wa: "время и место" },
         items: items.map(it => {
           if (!it.opt) return { t: it.t.trim() };
@@ -1219,6 +1252,7 @@ function buildTrip() {
             hook: (o.hook || "").trim(),
             text: (o.text || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean),
             includes: (o.includes || "").trim(),
+            minGroup: num(o.min),
             q: (o.q || "").trim() || title + (val("f-city") ? ", " + val("f-city") : "")
           });
           // «(за дополнительную плату)» из текста убираем: в приложении рядом и так метка «за доплату · $15»
@@ -1236,6 +1270,8 @@ function buildTrip() {
   T.warnings = $("f-notes").value.split("\n").map(s => s.trim()).filter(Boolean);
   T.included = $("f-included").value.split("\n").map(s => s.trim()).filter(Boolean);
   T.notIncluded = $("f-notincluded").value.split("\n").map(s => s.trim()).filter(Boolean);
+  T.terms = $("f-terms").value.split("\n").map(s => s.trim()).filter(Boolean);
+  T.optTerms = $("f-opt-terms").value.split("\n").map(s => s.trim()).filter(Boolean);
   return T;
 }
 
@@ -1642,7 +1678,9 @@ function renderDbBar() {
   st.hidden = false;
   if (!CURRENT) { st.textContent = "Этого тура в базе ещё нет."; return; }
   const when = CURRENT.savedAt ? new Date(CURRENT.savedAt).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
-  st.innerHTML = (DIRTY ? "⚠ Есть изменения, не сохранённые в базе. " : `В базе: ${STATUS_RU[CURRENT.status]}${when ? ", сохранён " + when : ""}. `)
+  st.innerHTML = `<b>Редактируете: «${esc(CURRENT.title || val("f-title") || "тур")}»</b> · ` + (DIRTY ? "⚠ Есть изменения, не сохранённые в базе. "
+      + (CURRENT.status === "published" ? "<b>Тур опубликован</b> — после «Сохранить изменения» туристы сразу увидят новую версию. " : "")
+      : `В базе: ${STATUS_RU[CURRENT.status]}${when ? ", сохранён " + when : ""}. `)
     + (CURRENT.status === "published"
       ? `Ссылка для туристов: <a href="${tourLink(CURRENT.slug)}" target="_blank" rel="noopener">${tourLink(CURRENT.slug)}</a> <button type="button" class="linkbtn" id="copy-link">копировать</button>`
       : "Туристы его не видят, пока вы не опубликуете.");

@@ -130,7 +130,9 @@ function airportHtml() {
    info — короткое пояснение, раскрывается прямо в строке («ⓘ»), link — на другой экран (например, полку). */
 const itemOpen = new Set();   // раскрытые пояснения (ключ «дата:номер») — чтобы перерисовка их не сворачивала
 function dayItems(day) {
-  return `<ul class="items">${day.items.map((i, n) => {
+  const text = (day.text || []).map(p => `<p class="day-text">${esc(p)}</p>`).join("");
+  if (!day.items.length) return text;
+  return text + `<ul class="items">${day.items.map((i, n) => {
     const text = `${i.eve ? "🌙 " : ""}${esc(i.t)}`;
     const p = i.place && TOUR.places.find(x => x.name === i.place);
     const o = i.opt && TOUR.options.find(x => x.id === i.opt);
@@ -430,6 +432,7 @@ function optionsHtml() {
     <h3>${tx("k36")}</h3>
     <p class="small muted">${tx("k37")}</p>
     <p class="small">${TOUR.optionsHow || tx(TOUR.signupForm ? "k38" : SU_ON ? "suHow" : g.phone ? "optHowWa" : "optHowGuide")}</p>
+    ${(TOUR.optTerms || []).length ? `<ul class="terms small">${TOUR.optTerms.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
     ${suSumHtml()}
     ${signupBtn(tx("k29"), "go-btn")}
     ${TOUR.signupForm ? `<p class="small muted">${tx("k39")}</p>` : ""}
@@ -448,6 +451,7 @@ function optionsHtml() {
         <div class="place-meta">
           <span>💰 ${esc(optPriceLong(o))}</span>
           ${o.includes ? `<span>${tx("k31", esc(o.includes))}</span>` : ""}
+          ${o.minGroup ? `<span>👪 ${tx("optMin", o.minGroup)}</span>` : ""}
         </div>
         ${(o.spots || [["", o.q]]).map(([label, q]) => `<div class="btn-row">
           <a class="btn ghost" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}" target="_blank" rel="noopener">${tx("k33", label ? " · " + esc(label) : "")}</a>
@@ -867,6 +871,12 @@ function setProgTab(t, keepHash) {
   if (!keepHash) history.replaceState(null, "", t === "options" ? "#program/options" : "#program");
 }
 
+// «Условия тура»: включено / не включено / оговорки — из шага 8 конструктора
+function termsHtml() {
+  const blk = (title, list) => list && list.length ? `<h4>${title}</h4><ul class="items small">${list.map(t => `<li><span>${esc(t)}</span></li>`).join("")}</ul>` : "";
+  const body = blk(tx("trIn"), TOUR.included) + blk(tx("trOut"), TOUR.notIncluded) + blk(tx("trTerms"), TOUR.terms);
+  return body ? `<details class="card terms-card"><summary><h3>${tx("trTitle")}</h3></summary>${body}</details>` : "";
+}
 function renderProgram() {
   const today = preview || tripToday();
   $("#v-program").dataset.tab = PROG_TAB;
@@ -898,6 +908,7 @@ function renderProgram() {
         <button type="button" class="btn ghost" data-pv-go="${d.date}">${tx("k116")}</button>
         </div>
       </details>`; }).join("")}
+    ${termsHtml()}
     </div>
     <div class="prog-opts">${TOUR.options.length ? optionsHtml() : ""}</div>
   </div>`;

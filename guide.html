@@ -505,7 +505,7 @@ function renderOptions() {
     const fam = id => DATA.families.find(f => f.id === id) || { name: "?" };
     return `<details class="card ocard"${opts.length === 1 ? " open" : ""}><summary>
       <span class="muted">${fmtD(o.date)}</span>
-      <div class="row"><b class="grow">${esc(o.title)}${priceList(o) ? `<br><span class="muted small" style="font-weight:400">${priceList(o)}</span>` : ""}</b><span class="tag ${a + ch ? "ok" : "none"}">${a + ch} чел.</span></div>
+      <div class="row"><b class="grow">${esc(o.title)}${priceList(o) ? `<br><span class="muted small" style="font-weight:400">${priceList(o)}</span>` : ""}</b><span class="tag ${o.minGroup ? (a + ch >= o.minGroup ? "ok" : "back") : a + ch ? "ok" : "none"}">${a + ch}${o.minGroup ? " из " + o.minGroup : ""} чел.</span></div>
       <div class="muted">${a} взр.${ch ? " + " + ch + " дет." : ""} · ${yes.length} сем.${maybe.length ? ` · <span style="color:var(--maybe)">думают ${maybe.length}</span>` : ""}${o.price ? ` · собрать ${money(sum)}` : " · цена не указана"}</div>
       ${o.price && sum ? (() => { const got = yes.reduce((n, s) => n + ((famAlloc(fam(s.family_id))[o.id] || {}).paid || 0), 0);
         return `<div class="small">${got >= sum ? `<span style="color:var(--ok)">✓ всё собрано</span>` : `собрано <b style="color:var(--ok)">${money(got)}</b> · осталось <b style="color:var(--bad)">${money(sum - got)}</b>`}</div>`; })() : ""}

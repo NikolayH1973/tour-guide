@@ -627,6 +627,12 @@ details.prow > summary { align-self: stretch; width: 100%; box-sizing: border-bo
 .my-st.ok { background: #E8F3EC; color: #1E5C37; } .my-st.due { background: #FFF3DC; color: #7A4800; } .my-st.maybe { background: var(--optional-soft); color: var(--optional); }
 a.my-remind { color: var(--ink); text-decoration: none; background: var(--optional-soft); gap: 3px; }
 a.my-remind b { font-family: var(--font-display); font-size: 1.05rem; }
+/* описание дня абзацем, условия тура, оговорки опций */
+.day-text { line-height: 1.5; }
+ul.terms { margin: 0; padding-left: 1.1em; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+.terms-card summary { list-style: none; cursor: pointer; } .terms-card summary::-webkit-details-marker { display: none; }
+.terms-card summary h3::after { content: " ›"; color: var(--muted); }
+.terms-card h4 { margin: 8px 0 2px; font-size: .95rem; }
 /* иконки вместо эмодзи (icons.js) */
 .ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ic-ok { color: #1E7A46; } .ic-bad { color: #B42318; } .ic-late { color: #B4530A; } .ic-none { color: #9AA0AA; }
