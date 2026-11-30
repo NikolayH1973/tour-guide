@@ -573,6 +573,11 @@ nav.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--a
 .ih-row { display: flex; gap: 12px; align-items: flex-start; }
 .ih-ic { flex: none; width: 44px; height: 44px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 1.2rem; }
 .ih-row h3 { margin-bottom: 2px; }
+/* Никакого чёрного (Николай, 30.11): полоса «Просмотр дня» и выбранные «таблетки» — светлые, цвета агентства */
+.preview-bar { background: var(--accent-soft); color: var(--ink); font-weight: 500; }
+.preview-bar button { border: 0; background: var(--accent); color: #fff; font-weight: 600; min-height: 40px; padding: 8px 14px; }
+.chip[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.backfab, .toast { background: var(--accent); color: #fff; }
 /* иконки вместо эмодзи (icons.js) */
 .ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ic-ok { color: #1E7A46; } .ic-bad { color: #B42318; } .ic-late { color: #B4530A; } .ic-none { color: #9AA0AA; }
