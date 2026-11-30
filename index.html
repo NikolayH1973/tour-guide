@@ -7,48 +7,53 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/png" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#142033">
+<meta name="theme-color" content="#F4F3EF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Гид">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fonts/fonts.css">
 <style>
-/* Layout idea: one-column phone app, content cards on a cool London-fog ground,
-   bottom tab bar; pillar-box red for actions, Christmas-light gold for "now". */
+/* Новая основа (30.11.2026): тёплый светлый фон, белые карточки без рамок, тёмная «главная» карточка,
+   плавающее меню, шрифты Inter (текст) + Manrope (заголовки) — встроены, работают без сети.
+   --accent — цвет агентства: по умолчанию бирюзовый, заменяется из данных тура (brand.color) в app.js. */
 :root {
-  --bg: #eef1f5;
+  --bg: #F4F3EF;
   --surface: #ffffff;
-  --ink: #142033;
-  --muted: #5b6678;
-  --line: #d9dee6;
-  --accent: #c8102e;      /* pillar-box red */
+  --ink: #15171C;
+  --muted: #5E6470;
+  --line: #E6E4DE;
+  --accent: #0F6B5C;      /* цвет агентства */
+  --accent-soft: #0F6B5C1F;
   --accent-ink: #ffffff;
-  --gold: #b8860b;        /* Christmas lights */
-  --gold-soft: #fbf3dc;
+  --gold: #9A5B00;        /* «сейчас», предупреждения — тёмный янтарь (контраст на белом 5.6:1) */
+  --gold-soft: #FFF3DC;
+  --dark: #15171C; --dark-2: #23262D; --dark-line: #2E323B; --dark-muted: #B9BDC6;
+  --radius: 20px;
+  --shadow: 0 1px 0 rgba(21,23,28,.04), 0 6px 20px rgba(21,23,28,.06);
   --tube: #003688;        /* Piccadilly line blue */
   --l-piccadilly: var(--tube); --l-district: #00782A; --l-hc: #c2577a;
   --tube-ink: #ffffff;    /* текст на синем фоне */
   --optional: #6b4fa0;
   --optional-soft: #efe9f8;
-  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
-  --font-body: "Golos Text", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Manrope", "Inter", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-body: "Inter", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0d1522; --surface: #172235; --ink: #eef2f8; --muted: #a3afc2; --line: #2a3850;
-    --accent: #ff4d5e; --accent-ink: #1a0508; --gold: #f2c45a; --gold-soft: #2b2614;
+    --bg: #111214; --surface: #1C1E23; --ink: #F1F1EE; --muted: #A4A9B3; --line: #2C2F36;
+    --accent: #3FB8A2; --accent-soft: #3FB8A226; --accent-ink: #0B1F1B; --gold: #FFC46B; --gold-soft: #2E2516;
+    --dark: #0A0B0D; --dark-2: #1C1E23; --dark-line: #2C2F36;
     --tube: #6f95ff; --tube-ink: #0d1522; --optional: #c3a8ff; --optional-soft: #2a2340;
     --l-district: #4cc37a; --l-hc: #f3a9bb;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0d1522; --surface: #172235; --ink: #eef2f8; --muted: #a3afc2; --line: #2a3850;
-  --accent: #ff4d5e; --accent-ink: #1a0508; --gold: #f2c45a; --gold-soft: #2b2614;
+  --bg: #111214; --surface: #1C1E23; --ink: #F1F1EE; --muted: #A4A9B3; --line: #2C2F36;
+  --accent: #3FB8A2; --accent-soft: #3FB8A226; --accent-ink: #0B1F1B; --gold: #FFC46B; --gold-soft: #2E2516;
+  --dark: #0A0B0D; --dark-2: #1C1E23; --dark-line: #2C2F36;
   --tube: #6f95ff; --tube-ink: #0d1522; --optional: #c3a8ff; --optional-soft: #2a2340;
   --l-district: #4cc37a; --l-hc: #f3a9bb;
   color-scheme: dark;
@@ -402,6 +407,7 @@ a.pill.opt { text-decoration: none; white-space: nowrap; }
 .su-o .go-btn { margin-top: 10px; }
 .su-sum { display: flex; flex-direction: column; gap: 2px; border: 2px solid #1e7a46; border-radius: 12px; padding: 10px 12px; margin: 10px 0 14px; }
 .su-wait { color: #9a5b00; }
+.su-sum .su-wait { color: #FFC46B; }
 .su-badge { display: inline-block; font-size: .78rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
 .su-badge.yes { background: #e6f4ec; color: #1e7a46; } .su-badge.maybe { background: #efe9fb; color: #6b4bb5; }
 .su-o { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
@@ -490,6 +496,48 @@ nav.tabs a svg { flex: none; pointer-events: none; }
 .view { display: none; }
 .view.active { display: block; }
 footer.note { margin-top: 24px; font-size: .8rem; color: var(--muted); text-align: center; }
+
+/* ===== Новая основа (30.11): вид, а не раскладка ===== */
+body { letter-spacing: -0.003em; }
+h1, h2 { font-weight: 800; letter-spacing: -0.02em; }
+h1 { font-size: 1.75rem; }
+h3 { font-family: var(--font-display); font-weight: 700; }
+.eyebrow { text-transform: uppercase; letter-spacing: .06em; font-size: .75rem; font-weight: 600; }
+/* карточки: без рамок, мягкая тень, большое скругление */
+.card, details.card { border: 0; border-radius: var(--radius); box-shadow: var(--shadow); }
+.clock { border: 0; border-radius: 14px; box-shadow: var(--shadow); }
+/* «главная» карточка (сейчас / отель / сводка): тёмная, как на макете.
+   Внутри переопределяем переменные — всё содержимое само становится светлым на тёмном */
+.card.now { background: var(--dark); border: 0; color: #fff;
+  --surface: var(--dark-2); --bg: var(--dark-2); --ink: #fff; --muted: var(--dark-muted); --line: var(--dark-line);
+  --gold: #FFC46B; --gold-soft: #2E2516; }
+.card.now a:not(.btn) { color: #fff; }
+.day.today { border: 0; box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
+.meet { border-radius: 14px; }
+/* кнопки и «таблетки» */
+.btn { border-radius: 14px; min-height: 50px; }
+.btn.ghost { background: var(--surface); }
+.chip { border: 0; box-shadow: inset 0 0 0 1px var(--line); }
+.chip[aria-pressed="true"] { box-shadow: none; }
+.pill.gold { border: 0; }
+.nav-btn, .dot-btn, .fs-btn { border: 0; box-shadow: inset 0 0 0 1px var(--line); }
+.dot-btn[aria-current="true"] { background: var(--accent); box-shadow: none; }
+.tip { border-left: 0; border-radius: 14px; }
+.offline-bar { border: 0; border-radius: 14px; }
+.field .inp { border: 0; box-shadow: inset 0 0 0 1px var(--line); }
+:focus-visible { outline-color: var(--accent); }
+/* нижнее меню: плавающая панель со скруглением; выбранный раздел — «таблетка» цвета агентства */
+nav.tabs { left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 6px; border: 0; border-radius: 22px;
+  box-shadow: 0 8px 28px rgba(21,23,28,.16); max-width: 540px; margin: 0 auto; }
+nav.tabs a { border-radius: 16px; min-height: 54px; }
+nav.tabs a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.app { padding-bottom: calc(env(safe-area-inset-bottom) + 112px); }
+.backfab { bottom: calc(86px + env(safe-area-inset-bottom)); }
+/* запись на опции: сводка — тёмная */
+.su-sum { background: var(--dark); color: #fff; border: 0; border-radius: 16px; padding: 14px 16px; }
+.su-sum .muted { color: var(--dark-muted); }
+.su-done { border-radius: 14px; }
+.big-num { font-weight: 800; letter-spacing: -0.03em; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>

@@ -12,6 +12,23 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
 
+/* Цвет агентства (white-label): TOUR.brand.color = "#RRGGBB" — кнопки, ссылки, выбранный раздел.
+   Агентство может выбрать слишком светлый цвет — тогда белый текст на кнопке не прочитать.
+   Поэтому затемняем цвет, пока контраст с белым не станет не меньше 4.5:1 (требование доступности). */
+(function applyBrand() {
+  const c = TOUR.brand && TOUR.brand.color;
+  if (!/^#[0-9a-f]{6}$/i.test(c || "")) return;                       // нет цвета — остаётся бирюзовый по умолчанию
+  let [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  const lum = (r, g, b) => [r, g, b].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  for (let k = 0; k < 20 && 1.05 / (lum(r, g, b) + 0.05) < 4.5; k++) { r *= 0.9; g *= 0.9; b *= 0.9; }
+  const hex = "#" + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+  // Отдельное правило, а не style у <html>: тёмная тема (её правила «сильнее») оставит свой светлый акцент
+  const st = document.createElement("style");
+  st.textContent = `:root { --accent: ${hex}; --accent-soft: ${hex}1F; }`;
+  document.head.appendChild(st);
+})();
+
 const MONTHS = [tx("k1"),tx("k2"),tx("k3"),tx("k4"),tx("k5"),tx("k6"),tx("k7"),tx("k8"),tx("k9"),tx("k10"),tx("k11"),tx("k12")];
 const WDAYS = [tx("k13"),tx("k14"),tx("k15"),tx("k16"),tx("k17"),tx("k18"),tx("k19")];
 const parse = iso => { const [y,m,d] = iso.split("-").map(Number); return new Date(y, m-1, d); };
