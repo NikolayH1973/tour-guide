@@ -212,7 +212,7 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">2</span><span class="step-t">Поездка</span><span class="step-s" id="st-trip"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
       <div class="grid">
-        <label>Название тура<input id="f-title" placeholder="например, Рим и Ватикан"></label>
+        <label>Название тура<textarea id="f-title" class="grow oneline" rows="1" placeholder="например, Рим и Ватикан"></textarea></label>
         <label>Агентство<input id="f-agency" placeholder="например, Пример-Тур"></label>
       </div>
       <div class="grid dates">
@@ -226,10 +226,10 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
         <label>Телефон (с кодом страны)<input id="f-guide-phone" placeholder="+972 50-000-0000"></label>
       </div></fieldset>
       <div class="grid">
-        <label>Сбор в аэропорту — где<input id="f-airport" placeholder="Бен-Гурион, терминал 3, у стойки агентства"></label>
+        <label>Сбор в аэропорту — где<textarea id="f-airport" class="grow oneline" rows="1" placeholder="Бен-Гурион, терминал 3, у стойки агентства"></textarea></label>
         <label>За сколько часов до вылета<input id="f-airport-h" type="number" min="1" max="6" placeholder="3"></label>
       </div>
-      <label>Важно для туристов (виза, документы) — по строке на пункт<textarea id="f-notes" rows="2" placeholder="треб. виза"></textarea></label>
+      <label>Важно для туристов (виза, документы) — по строке на пункт<textarea id="f-notes" class="grow" rows="2" placeholder="Например: нужна виза; паспорт действует ещё 6 месяцев после возвращения"></textarea></label>
     </div>
   </section>
 
@@ -437,7 +437,7 @@ function renderDays() {
       <div class="day-grid">
         <label>Название дня<input data-f="title" value="${esc(d.title)}"></label>
         <label>Сбор<input data-f="time" type="time" value="${esc(d.time || "")}"></label>
-        <label>Где сбор<input data-f="place" value="${esc(d.place || "")}" placeholder="Холл отеля"></label>
+        <label>Где сбор<textarea data-f="place" class="grow oneline" rows="1" placeholder="Холл отеля">${esc(d.place || "")}</textarea></label>
       </div>
       <label class="wide">Описание дня — что будет в этот день (абзацы через пустую строку)
         <textarea data-f="desc" class="grow" rows="3" placeholder="Например: Утром переправа на остров Капри. Прогулка по садам Августа, свободное время…">${esc(d.desc || "")}</textarea></label>
@@ -486,10 +486,10 @@ function renderOpts() {
             <label>Цена для детей до ${esc(val("f-child-age") || "12")} лет, ${esc(cur)} <span class="muted">— такая же, если не менять</span><input data-of="child" type="number" min="0" step="any" value="${esc(o.child != null && o.child !== "" ? o.child : (o.adult != null ? o.adult : ""))}"${o.child != null && o.child !== "" ? "" : ' data-same="1"'}></label>
             <label>Минимум человек, чтобы экскурсия состоялась <span class="muted">— необязательно</span><input data-of="min" type="number" min="1" step="1" value="${esc(o.min || "")}" placeholder="например, 20"></label>
           </div>
-          <label>Коротко — одна фраза, чтобы захотелось<input data-of="hook" value="${esc(o.hook || "")}" placeholder="Вечер, который запомнится всей семье"></label>
+          <label>Коротко — одна фраза, чтобы захотелось<textarea data-of="hook" class="grow oneline" rows="1" placeholder="Вечер, который запомнится всей семье">${esc(o.hook || "")}</textarea></label>
           <label>Подробное описание — абзацы через пустую строку<textarea data-of="text" class="grow" rows="4">${esc(o.text || "")}</textarea></label>
           <div class="grid">
-            <label>Что включено в цену<input data-of="includes" value="${esc(o.includes || "")}" placeholder="билеты и трансфер"></label>
+            <label>Что включено в цену<textarea data-of="includes" class="grow oneline" rows="1" placeholder="билеты и трансфер">${esc(o.includes || "")}</textarea></label>
             <label>Для фото и карты — как искать<input data-of="q" value="${esc(o.q || "")}" placeholder="${esc(optTitle(it.t) + (val("f-city") ? ", " + val("f-city") : ""))}"></label>
           </div>
         </div>`;
@@ -572,8 +572,15 @@ document.addEventListener("click", e => {
   renderDays(); saveSoon();
   if (add || addO) { const inputs = document.querySelectorAll(".day-open [data-it]"); inputs[inputs.length - 1].focus(); }
 });
-// Многострочные поля (.grow) растут вместе с текстом — весь абзац виден сразу
-function autoGrow(el) { el.style.height = "auto"; el.style.height = el.scrollHeight + 2 + "px"; }
+// Многострочные поля (.grow) растут вместе с текстом — весь абзац виден сразу.
+// .oneline — это «строка», которая просто переносится на экране: Enter не создаёт новую строку, вставленные переносы — пробелы
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches && e.target.matches("textarea.oneline")) e.preventDefault(); });
+document.addEventListener("input", e => { const t = e.target; if (t.matches && t.matches("textarea.oneline") && /\n/.test(t.value)) { const p = t.selectionStart; t.value = t.value.replace(/\s*\n\s*/g, " "); t.selectionStart = t.selectionEnd = p; } }, true);
+function autoGrow(el) { if (!el.offsetParent) return; el.style.height = "auto"; el.style.height = el.scrollHeight + 2 + "px"; }   // скрытое поле не трогаем
+const growAll = () => document.querySelectorAll("textarea.grow").forEach(autoGrow);
+// значение вписала программа (восстановление, разбор текста) или раскрыли шаг — подогнать высоту
+document.addEventListener("click", e => { if (e.target.closest(".step-h, [data-day], #manual, #parse")) setTimeout(growAll, 0); });
+window.addEventListener("load", () => setTimeout(growAll, 300));
 document.addEventListener("input", e => { if (e.target.matches && e.target.matches("textarea.grow")) autoGrow(e.target); });
 new MutationObserver(() => document.querySelectorAll("textarea.grow").forEach(el => { if (!el.dataset.g) { el.dataset.g = 1; autoGrow(el); } }))
   .observe(document.body, { childList: true, subtree: true });
@@ -877,8 +884,8 @@ function renderHotels() {
         <label>Город<input data-h="city" value="${esc(h.city)}" placeholder="Хошимин"></label>
         <label>Заезд<input data-h="from" type="date" value="${esc(h.from)}"></label>
         <label>Выезд<input data-h="to" type="date" value="${esc(h.to)}"></label>
-        <label>Название<input data-h="name" value="${esc(h.name)}"></label>
-        <label>Адрес (для таксиста)<input data-h="address" value="${esc(h.address)}"></label>
+        <label>Название<textarea data-h="name" class="grow oneline" rows="1">${esc(h.name)}</textarea></label>
+        <label>Адрес (для таксиста)<textarea data-h="address" class="grow oneline" rows="1">${esc(h.address)}</textarea></label>
         <label>Телефон<input data-h="phone" value="${esc(h.phone)}"></label>
         <label>Координаты из Google Карт<input data-h="ll" value="${esc(h.ll)}" placeholder="10.7769, 106.7009"></label>
       </div>
@@ -1403,7 +1410,7 @@ function builderState() {
 function saveNow() {
   const state = builderState(), json = JSON.stringify(state);
   try { localStorage.setItem(SAVE_KEY, json); } catch {}
-  markDirty(json); renderEditBanner();
+  markDirty(json); renderEditBanner(); growAll();
   updateStatus(); refreshDayTags();
 }
 document.addEventListener("input", saveSoon);
