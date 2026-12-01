@@ -678,12 +678,13 @@ function routeAlert(legs) {
 // День вылета: «08:00 Сбор в аэропорту» в начале дня — как обычный пункт; подробности (вход, стойка) — по нажатию.
 // Порядок дня 1 = порядок жизни: сбор → перелёт → что после прилёта (замечание Николая 1.12).
 function airportRowHtml() {
-  const name = String(TOUR.airport.name || "").trim();
-  const short = name.split(/(?<=[.!?])\s/)[0].replace(/[.\s]+$/, "");
-  const more = name.length > short.length + 2;
+  const name = String(TOUR.airport.name || "").trim(), where = String(TOUR.airport.where || "").trim();
+  // старые туры: всё в одном поле — первая фраза в строку, остальное в подробности
+  const short = where ? name : name.split(/(?<=[.!?])\s/)[0].replace(/[.\s]+$/, "");
+  const more = where || name.length > short.length + 2;
   const head = `<span class="it-time">${airportTime()}</span> ${tx("airMeet")}${flightsPrelim() ? ` <span class="rt-chip prelim">${tx("prelimShort")}</span>` : ""}`;
   return more
-    ? `<details class="card air-row"><summary><span>${head}<span class="small muted air-short">${esc(short)}</span></span><span class="it-i" aria-hidden="true">ⓘ</span></summary><p>${esc(name)}</p></details>`
+    ? `<details class="card air-row"><summary><span>${head}<span class="small muted air-short">${esc(short)}</span></span><span class="it-i" aria-hidden="true">ⓘ</span></summary><p>${esc(where || name)}</p></details>`
     : `<div class="card air-row"><span>${head}<span class="small muted air-short">${esc(name)}${TOUR.airport.short ? ", " + esc(TOUR.airport.short) : ""}</span></span></div>`;
 }
 function flightRouteHtml(kind, open) {

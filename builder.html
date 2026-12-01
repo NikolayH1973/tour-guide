@@ -236,7 +236,8 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
         <label>Телефон (с кодом страны)<input id="f-guide-phone" placeholder="+972 50-000-0000"></label>
       </div></fieldset>
       <div class="grid">
-        <label>Сбор в аэропорту — где<textarea id="f-airport" class="grow oneline" rows="1" placeholder="Бен-Гурион, терминал 3, у стойки агентства"></textarea></label>
+        <label>Сбор в аэропорту — аэропорт и терминал <span class="muted">— коротко, турист видит крупно</span><textarea id="f-airport" class="grow oneline" rows="1" placeholder="Бен-Гурион, терминал 3"></textarea><span class="lead-hint" id="airport-hint"></span></label>
+        <label class="wide">Как найти место сбора <span class="muted">— этаж, вход, стойка; мелким шрифтом под адресом</span><textarea id="f-airport-where" class="grow" rows="2" placeholder="3-й этаж, вход № 32. Войдя, слева в 10 метрах — стойка «נקודת מפגש» (точка встречи)."></textarea></label>
         <label>За сколько часов до вылета<input id="f-airport-h" type="number" min="1" max="6" placeholder="3"></label>
       </div>
       <label>Важно для туристов (виза, документы) — по строке на пункт<textarea id="f-notes" class="grow" rows="2" placeholder="Например: нужна виза; паспорт действует ещё 6 месяцев после возвращения"></textarea></label>
@@ -760,6 +761,13 @@ $("manual").addEventListener("click", () => {
   OPEN_DAY = 0; renderDays(); fillEnd(); saveNow();
   $("checks-card").scrollIntoView({ behavior: "smooth" });
 });
+// «Аэропорт и терминал» — одна короткая строка; длинный текст подсказываем перенести в «Как найти» (замечание Николая 1.12)
+function airportHint() {
+  const v = val("f-airport"), h = $("airport-hint"); if (!h) return;
+  h.textContent = v.length > 50 ? "Длинно: здесь только аэропорт и терминал (например, «Бен-Гурион, терминал 3»), остальное — в поле «Как найти место сбора» ниже." : "";
+}
+document.addEventListener("input", e => { if (e.target.id === "f-airport") airportHint(); });
+window.addEventListener("load", () => setTimeout(airportHint, 300));
 $("std-terms").addEventListener("click", () => {
   const add = (id, lines) => { const el = $(id), have = el.value.trim(); el.value = (have ? have + "\n" : "") + lines.join("\n"); el.dispatchEvent(new Event("input", { bubbles: true })); };
   add("f-terms", ["Порядок экскурсий может меняться — главное слово за гидом.", "Компания оставляет за собой право вносить изменения в программу."]);
@@ -1374,7 +1382,8 @@ function buildTrip() {
   T.optCurrency = optCurSymbol();
   T.currency = { ...T.currency, childAge: +val("f-child-age") || T.currency.childAge || 12 };
   // Место сбора в аэропорту: у каждого агентства своё
-  if (val("f-airport")) T.airport.name = val("f-airport");
+  if (val("f-airport")) { T.airport.name = val("f-airport"); T.airport.q = val("f-airport"); }   // q — для кнопок Waze / Google Карты
+  T.airport.where = val("f-airport-where");
   if (val("f-airport-h")) T.airport.hoursBefore = +val("f-airport-h");
   T.warnings = $("f-notes").value.split("\n").map(s => s.trim()).filter(Boolean);
   T.included = $("f-included").value.split("\n").map(s => s.trim()).filter(Boolean);
@@ -1628,7 +1637,7 @@ $("example").addEventListener("click", () => {
   renderOpts();
   $("f-title").value = "Вьетнам: от Ханоя до Сайгона"; $("f-agency").value = "Пример-Тур";
   if (!val("f-rate")) $("f-rate").value = "7000";
-  $("f-airport").value = "Бен-Гурион, терминал 3, у стойки агентства";
+  $("f-airport").value = "Бен-Гурион, терминал 3";
   saveNow();
 });
 
