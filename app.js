@@ -113,12 +113,15 @@ function airportHtml() {
   const a = TOUR.airport, q = encodeURIComponent(a.q);
   // Иврит внутри русского текста оборачиваем в <bdi>: он пишется справа налево и иначе «перемешает» кавычки
   const where = esc(a.where).replace("נקודת מפגש", '<bdi dir="rtl" lang="he" style="white-space:nowrap">נקודת מפגש</bdi>');
-  return `<div class="meet">
-      <span class="time">${airportTime()}</span>
-      <span class="place">${tx("k21", esc(a.name))}${flightsPrelim() ? ` <span class="muted">(${tx("prelimShort")})</span>` : ""}</span>
-      <span></span>
-      <span class="small">${where ? where + "<br>" : ""}<span class="muted">${tx("k22", TOUR.home.dat, a.hoursBefore, TOUR.flights.out.dep)}</span></span>
-    </div>
+  const openNow = daysBetween(tripToday(), TOUR.start) <= 1;   // накануне, в день вылета и в поездке — открыто
+  return `<details class="meet air-meet"${openNow ? " open" : ""}>
+      <summary>
+        <span class="time">${airportTime()}</span>
+        <span class="place">${tx("k21", esc(a.name))}${flightsPrelim() ? ` <span class="muted">(${tx("prelimShort")})</span>` : ""}</span>
+        <span class="air-chev" aria-hidden="true">›</span>
+      </summary>
+      <span class="small air-more">${where ? where + "<br>" : ""}<span class="muted">${tx("k22", TOUR.home.dat, a.hoursBefore, TOUR.flights.out.dep)}</span></span>
+    </details>
     <div class="btn-row">
       <a class="btn ghost" href="https://waze.com/ul?q=${q}&navigate=yes" target="_blank" rel="noopener">🚗 Waze</a>
       <a class="btn ghost" href="https://www.google.com/maps/search/?api=1&query=${q}" target="_blank" rel="noopener">${tx("k23")}</a>

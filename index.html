@@ -645,6 +645,13 @@ details.air-row > summary::-webkit-details-marker { display: none; }
 .air-row .air-short { display: block; margin-top: 2px; }
 details.air-row p { margin: 8px 0 0; font-size: .92rem; }
 .trav .flroute { box-shadow: none; background: var(--bg); }
+/* сбор в аэропорту: подробности — по нажатию (накануне и в день вылета открыты сами) */
+details.air-meet { display: block; }
+details.air-meet > summary { list-style: none; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: baseline; cursor: pointer; }
+details.air-meet > summary::-webkit-details-marker { display: none; }
+.air-chev { color: var(--muted); font-size: 1.3rem; transition: transform .2s; align-self: center; }
+details.air-meet[open] .air-chev { transform: rotate(90deg); }
+.air-more { display: block; margin-top: 8px; padding-left: calc(4.2rem + 12px); }
 /* иконки вместо эмодзи (icons.js) */
 .ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ic-ok { color: #1E7A46; } .ic-bad { color: #B42318; } .ic-late { color: #B4530A; } .ic-none { color: #9AA0AA; }
