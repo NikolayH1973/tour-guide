@@ -1036,7 +1036,12 @@ const AIRLINES = { EK: "Emirates", LY: "El Al", FZ: "flydubai", "6H": "Israir", 
   JL: "Japan Airlines", NH: "ANA", MU: "China Eastern", CA: "Air China", HY: "Uzbekistan Airways", J2: "AZAL", LO: "LOT", RO: "TAROM",
   WY: "Oman Air", GF: "Gulf Air", MS: "EgyptAir", RJ: "Royal Jordanian", AT: "Royal Air Maroc", UX: "Air Europa", TP: "TAP Air Portugal",
   SK: "SAS", AY: "Finnair", DY: "Norwegian", BT: "airBaltic", AI: "Air India", UL: "SriLankan Airlines", QF: "Qantas", UA: "United",
-  DL: "Delta", AA: "American Airlines", G9: "Air Arabia", "3O": "Air Arabia Maroc", XY: "flynas", SV: "Saudia" };
+  DL: "Delta", AA: "American Airlines", G9: "Air Arabia", "3O": "Air Arabia Maroc", XY: "flynas", SV: "Saudia",
+  // лоукостеры и перевозчики, частые на рейсах из Израиля (1.12: W4 6528 в туре на Сицилию)
+  W4: "Wizz Air Malta", "5W": "Wizz Air Abu Dhabi", W9: "Wizz Air UK", BZ: "Blue Bird Airways", EW: "Eurowings", DE: "Condor",
+  HV: "Transavia", TO: "Transavia France", XQ: "SunExpress", V7: "Volotea", NO: "Neos", EN: "Air Dolomiti", GQ: "Sky Express",
+  QS: "Smartwings", OK: "Czech Airlines", FB: "Bulgaria Air", JU: "Air Serbia", OU: "Croatia Airlines", SN: "Brussels Airlines",
+  A9: "Georgian Airways", KC: "Air Astana", PS: "UIA", "4U": "Germanwings", LS: "Jet2", BY: "TUI", X3: "TUI fly", "8Q": "Onur Air" };
 const airlineName = code => AIRLINES[String(code || "").trim().toUpperCase()] || "";
 
 const LEGS = { out: [], back: [] };
@@ -1147,7 +1152,7 @@ function renderLegs(dir) {
         <label data-tzf="arr">Часовой пояс прилёта<select data-l="arrTz">${tzOptions(l.arrTz)}</select></label>
       </div>
       <div class="seg-grid seg-g3">
-        <label>Авиакомпания <span class="air-name" id="air-${dir}-${i}"></span><input data-l="airline" value="${esc(l.airline || "")}" placeholder="EK"></label>
+        <label>Авиакомпания <span class="air-name" id="air-${dir}-${i}"></span><input data-l="airline" value="${esc(l.airline || "")}" placeholder="сама по номеру рейса"></label>
         <label>Номер рейса — из билета<input data-l="no" value="${esc(l.no)}" placeholder="появится с билетами"></label>
       </div>
     </div>`;
@@ -1175,7 +1180,8 @@ function refreshLegs(dir) {
                sel.hidden = [...sel.children].every(x => x.hidden); }
     const nx = document.querySelector(`.leg[data-dir="${dir}"][data-n="${i}"] [data-l="next"]`); if (nx) nx.checked = l.next;
     const dt = document.querySelector(`.leg[data-dir="${dir}"][data-n="${i}"] [data-l="date"]`); if (dt && document.activeElement !== dt) dt.value = l.date || "";
-    const a = $(`air-${dir}-${i}`); if (a) a.textContent = airlineName(l.airline) ? "— " + airlineName(l.airline) : "";
+    const a = $(`air-${dir}-${i}`);
+    if (a) a.textContent = airlineName(l.airline) ? "— " + airlineName(l.airline) : l.airline ? "— названия в справочнике нет, туристы увидят код " + l.airline : "";
     const lay = $(`lay-${dir}-${i}`);
     if (lay) { const bad = l._lay != null && (l._lay < 0 || l._lay > 864e5);
                lay.className = "lay" + (bad ? " bad" : "");
@@ -1210,7 +1216,13 @@ document.addEventListener("input", e => {
   l[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
   if (k === "next") l.nextManual = true;          // поставил/снял сам — больше не трогаем
   if (k === "date") l.dateManual = true;
-  if (k === "airline") l.airline = l.airline.toUpperCase();
+  if (k === "airline") { l.airline = l.airline.toUpperCase(); l.airlineManual = !!l.airline; }
+  if (k === "no" && !l.airlineManual) {
+    // «W4 6528» → код «W4»: две буквы/цифры перед номером
+    const m = String(l.no).trim().toUpperCase().match(/^([A-Z0-9]{2})\s*\d/);
+    l.airline = m && /[A-Z]/.test(m[1]) ? m[1] : "";
+    const inp = box.querySelector('[data-l="airline"]'); if (inp) inp.value = l.airline;
+  }
   refreshLegs(dir);
   if (dir === "out") refreshLegs("back");          // даты обратно не зависят, но пояс направления — общий
 });
