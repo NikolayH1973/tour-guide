@@ -30,6 +30,8 @@ label.inline input { width: 80px; margin: 0; }
 .it-line textarea { flex: 1; }
 .item input.it-time { width: 124px; flex: none; margin: 0; padding: 6px; }
 textarea.it-info { margin: 0 0 4px 26px; width: calc(100% - 26px); font-size: .92rem; background: #f7f8fb; border: 1px dashed var(--line); border-radius: 8px; padding: 6px 8px; }
+.lead-hint { display: block; font-size: .82rem; color: #8a5a00; margin-top: 2px; }
+.lead-hint:empty { display: none; }
 .counter { display: block; text-align: right; font-size: .75rem; color: var(--muted); margin-top: 2px; }
 .split-box { margin-top: 12px; border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; }
 .split-box summary { cursor: pointer; font-size: .9rem; color: var(--muted); }
@@ -404,6 +406,17 @@ const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDa
 const fmtDate = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("ru-RU", { day: "numeric", month: "long", weekday: "short", timeZone: "UTC" });
 
 // Старые сохранения хранили пункты строками — приводим к {t, opt}
+// «Коротко о дне» — итог дня в несколько слов. Подсказываем, если он повторяет первый пункт или длинноват.
+function leadHint(d) {
+  const norm = s => String(s || "").toLowerCase().replace(/[^а-яёa-z0-9]+/g, " ").trim();
+  const L = norm(d.lead), first = norm((d.items.find(it => !it.opt) || {}).t);
+  if (!L) return "";
+  const words = L.split(" "), fw = new Set(first.split(" "));
+  const same = first && (first.startsWith(L.slice(0, 25)) || L.startsWith(first.slice(0, 25)) || words.filter(w => fw.has(w)).length / words.length > 0.7);
+  if (same) return "Повторяет первый пункт. Напишите итог дня в 3–6 слов — например, «Чефалу и подъём на Ла-Рокку».";
+  if (d.lead.length > 80) return "Длинновато: турист видит эту строку в списке дней. Лучше 3–6 слов.";
+  return "";
+}
 function splitToItems(text) {
   const out = [];
   String(text).split(/\n+/).map(s => s.trim()).filter(Boolean).forEach(par => {
@@ -462,7 +475,7 @@ function renderDays() {
       </div>
       <label class="wide">Коротко о дне <span class="muted">— одна строка, турист видит её первой</span>
         <textarea data-f="lead" class="grow oneline" rows="1" maxlength="140" placeholder="Например: Капри — сады Августа и Голубой грот">${esc(d.lead || "")}</textarea>
-        <span class="counter" data-cnt>${(d.lead || "").length}/140</span></label>
+        <span class="counter" data-cnt>${(d.lead || "").length}/140</span><span class="lead-hint" data-lead-hint>${leadHint(d)}</span></label>
       <p class="items-h">Пункты дня <span class="muted">— коротко, по одному событию; длинный текст — в «Подробнее»</span></p>
       <div class="items" data-items="${i}">
         ${d.items.map((it, k) => `<div class="item${it.opt ? " is-opt" : ""}" data-k="${k}">
@@ -578,7 +591,10 @@ document.addEventListener("input", e => {
   if (e.target.dataset.it != null) d.items[+e.target.dataset.it].t = e.target.value;
   if (e.target.dataset.iinfo != null) d.items[+e.target.dataset.iinfo].info = e.target.value;
   if (e.target.dataset.itime != null) d.items[+e.target.dataset.itime].time = e.target.value;
-  if (e.target.dataset.f === "lead") { const c = box.querySelector("[data-cnt]"); if (c) c.textContent = e.target.value.length + "/140"; }
+  if (e.target.dataset.f === "lead" || e.target.dataset.it != null) {
+    const c = box.querySelector("[data-cnt]"); if (c) c.textContent = (d.lead || "").length + "/140";
+    const h = box.querySelector("[data-lead-hint]"); if (h) h.textContent = leadHint(d);
+  }
   refreshDayTags();
 });
 document.addEventListener("click", e => {
