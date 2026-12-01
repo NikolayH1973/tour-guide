@@ -133,7 +133,7 @@ function dayItems(day) {
   const text = (day.text || []).map(p => `<p class="day-text">${esc(p)}</p>`).join("");
   if (!day.items.length) return text;
   return text + `<ul class="items">${day.items.map((i, n) => {
-    const text = `${i.eve ? "🌙 " : ""}${esc(i.t)}`;
+    const text = `${i.time ? `<b class="it-time">${esc(i.time)}</b> ` : ""}${i.eve ? "🌙 " : ""}${esc(i.t)}`;
     const p = i.place && TOUR.places.find(x => x.name === i.place);
     const o = i.opt && TOUR.options.find(x => x.id === i.opt);
     const cls = [i.opt ? "opt" : "", i.plain ? "plain" : ""].join(" ").trim();
@@ -786,7 +786,7 @@ function renderToday() {
         <div class="day-dots">${TOUR.days.map((x, i) => `<button type="button" class="dot-btn" data-pv="${x.date}" aria-label="${tx("dayN", i + 1)}" ${i === idx ? 'aria-current="true"' : ""}>${i + 1}</button>`).join("")}</div>
         <button type="button" class="nav-btn" ${next ? `data-pv="${next.date}"` : "disabled"} aria-label="${tx("k83")}">→</button>
       </nav>
-      <div class="day-head"><span class="eyebrow">${tx("k91", idx + 1, TOUR.days.length, wday(d.date), fmt(d.date))}</span><h2>${esc(d.title)}</h2>${wxLine(d.date)}</div>
+      <div class="day-head"><span class="eyebrow">${tx("k91", idx + 1, TOUR.days.length, wday(d.date), fmt(d.date))}</span><h2>${esc(d.title)}</h2>${d.lead ? `<p class="day-lead">${esc(d.lead)}</p>` : ""}${wxLine(d.date)}</div>
       ${FL_TEST !== null ? `<p class="pill todo">${tx("k75", legsOf(TOUR.flights.out)[0].no, FL_TEST || tx("k74"))}</p>` : ""}
       ${idx === 0 ? `<article class="card airport-card"><h3>${tx("rtAirport")}</h3>${airportHtml()}${airportTip()}</article>${flightRouteHtml("out", true)}` : ""}
       ${idx === TOUR.days.length - 1 ? flightRouteHtml("back", true) : ""}
@@ -893,7 +893,7 @@ function renderProgram() {
         <summary>
           <span class="pr-n">${past ? "✓" : i + 1}</span>
           <span class="pr-main"><span class="pr-d">${wday(d.date)}, ${fmt(d.date)}${isToday ? ` <b class="pr-today">${tx("prToday")}</b>` : ""}</span>
-            <b class="pr-t">${esc(d.title)}</b>
+            <b class="pr-t">${esc(d.title)}</b>${d.lead ? `<span class="pr-lead">${esc(d.lead)}</span>` : ""}
             ${opts.length ? `<span class="pr-opts">${opts.map(dayOptBadge).join("")}</span>` : ""}</span>
           <span class="pr-chev" aria-hidden="true">›</span>
         </summary>

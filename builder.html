@@ -26,6 +26,14 @@ input::placeholder, textarea::placeholder { color: #a3a9b4; font-style: italic; 
 label.inline { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 label.inline input { width: 80px; margin: 0; }
 .day-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.it-line { display: flex; align-items: flex-start; gap: 6px; width: 100%; }
+.it-line textarea { flex: 1; }
+.item input.it-time { width: 124px; flex: none; margin: 0; padding: 6px; }
+textarea.it-info { margin: 0 0 4px 26px; width: calc(100% - 26px); font-size: .92rem; background: #f7f8fb; border: 1px dashed var(--line); border-radius: 8px; padding: 6px 8px; }
+.counter { display: block; text-align: right; font-size: .75rem; color: var(--muted); margin-top: 2px; }
+.split-box { margin-top: 12px; border: 1px dashed var(--line); border-radius: 10px; padding: 8px 12px; }
+.split-box summary { cursor: pointer; font-size: .9rem; color: var(--muted); }
+.split-box[open] summary { margin-bottom: 8px; }
 .items-h { margin: 12px 0 4px; font-weight: 600; font-size: .92rem; }
 label.wide { display: block; margin-top: 10px; }
 textarea.grow { resize: none; overflow: hidden; line-height: 1.45; min-height: 2.4em; }
@@ -42,7 +50,7 @@ button.ghost { background:transparent; color:var(--accent); }
 .check.ok { background:#e8f3ec; color:var(--ok); }
 .day { border-top:1px solid var(--line); padding-top:12px; margin-top:12px; }
 .day-h { display:flex; gap:12px; align-items:baseline; font-weight:600; }
-.day textarea { min-height: 110px; }
+.day textarea:not(.grow) { min-height: 110px; }   /* растущие поля — по тексту */
 .legend { font-size:.85rem; }
 .opt { color: var(--opt); font-weight: 600; }
 fieldset { border:1px dashed var(--line); border-radius:10px; padding:10px 12px 0; margin:0 0 12px; }
@@ -122,7 +130,7 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 .item.dragging { opacity: .4; }
 .item input, .item textarea { margin: 0; border: 0; padding: 6px 4px; flex: 1; min-width: 0; }
 .item input:focus, .item textarea:focus { outline: none; background: #f6f8fb; }
-.item { align-items: flex-start; } .item .grip { cursor: grab; padding-top: 6px; }
+.item { flex-direction: column; align-items: stretch; gap: 4px; } .item .grip { cursor: grab; padding-top: 6px; }
 .grip { cursor: grab; color: var(--muted); font-size: 1.1rem; padding: 0 2px; user-select: none; }
 .ico { all: unset; cursor: pointer; padding: 4px 6px; border-radius: 6px; color: var(--muted); filter: grayscale(1); opacity: .55; }
 .ico:hover, .ico:focus-visible { background: var(--bg); opacity: 1; }
@@ -396,6 +404,19 @@ const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDa
 const fmtDate = iso => new Date(iso + "T12:00:00Z").toLocaleDateString("ru-RU", { day: "numeric", month: "long", weekday: "short", timeZone: "UTC" });
 
 // Старые сохранения хранили пункты строками — приводим к {t, opt}
+function splitToItems(text) {
+  const out = [];
+  String(text).split(/\n+/).map(s => s.trim()).filter(Boolean).forEach(par => {
+    const sent = par.split(/(?<=[.!?])\s+(?=[А-ЯЁA-Z«"(])/).map(s => s.trim()).filter(Boolean);
+    let cur = null;
+    sent.forEach(s => {
+      if (OPTION_RE.test(s)) { cur = null; out.push({ t: optTitle(s), opt: true, o: {} }); return; }
+      if (!cur) { cur = { t: s.replace(/\.$/, "") }; out.push(cur); }
+      else cur.info = (cur.info ? cur.info + " " : "") + s;
+    });
+  });
+  return out;
+}
 function normItems(d) { d.items = (d.items || []).map(it => typeof it === "string" ? { t: it, opt: OPTION_RE.test(it) } : it); return d; }
 
 /* =========================================================
@@ -439,24 +460,37 @@ function renderDays() {
         <label>Сбор<input data-f="time" type="time" value="${esc(d.time || "")}"></label>
         <label>Где сбор<textarea data-f="place" class="grow oneline" rows="1" placeholder="Холл отеля">${esc(d.place || "")}</textarea></label>
       </div>
-      <label class="wide">Описание дня — что будет в этот день (абзацы через пустую строку)
-        <textarea data-f="desc" class="grow" rows="3" placeholder="Например: Утром переправа на остров Капри. Прогулка по садам Августа, свободное время…">${esc(d.desc || "")}</textarea></label>
-      <p class="items-h">Пункты дня <span class="muted">— отдельные события: удобно для опций за доплату и вечерних прогулок (необязательно)</span></p>
+      <label class="wide">Коротко о дне <span class="muted">— одна строка, турист видит её первой</span>
+        <textarea data-f="lead" class="grow oneline" rows="1" maxlength="140" placeholder="Например: Капри — сады Августа и Голубой грот">${esc(d.lead || "")}</textarea>
+        <span class="counter" data-cnt>${(d.lead || "").length}/140</span></label>
+      <p class="items-h">Пункты дня <span class="muted">— коротко, по одному событию; длинный текст — в «Подробнее»</span></p>
       <div class="items" data-items="${i}">
         ${d.items.map((it, k) => `<div class="item${it.opt ? " is-opt" : ""}" data-k="${k}">
+          <div class="it-line">
           <span class="grip" draggable="true" title="Перетащите, чтобы поменять порядок" aria-hidden="true">⠿</span>
-          <textarea class="grow" rows="1" data-it="${k}" aria-label="Пункт ${k + 1}" placeholder="${it.opt ? "Название экскурсии за доплату" : "Например: Вечером прогулка по набережной"}">${esc(it.t)}</textarea>
+          ${it.time != null ? `<input class="it-time" type="time" data-itime="${k}" value="${esc(it.time)}" aria-label="Время пункта ${k + 1}">` : ""}
+          <textarea class="grow oneline" rows="1" data-it="${k}" aria-label="Пункт ${k + 1}" placeholder="${it.opt ? "Название экскурсии за доплату" : "Например: Прогулка по садам Августа"}">${esc(it.t)}</textarea>
           ${it.opt ? `<button type="button" class="opt-price${optPriceShort(it) ? "" : " none"}" data-goopt="${i}:${k}" id="optchip-${i}-${k}" title="Цена и описание — в шаге «Опции за доплату»">${esc(optPriceShort(it) || "цена?")} ›</button>` : ""}
-          <button type="button" class="ico${it.opt ? " on" : ""}" data-opt="${k}" title="${it.opt ? "Убрать из опций" : "Сделать опцией за доплату"}" aria-pressed="${it.opt}">🪙</button>
+          ${it.opt ? "" : `<button type="button" class="ico${it.info != null ? " on" : ""}" data-info="${k}" title="${it.info != null ? "Убрать «Подробнее»" : "Добавить «Подробнее» — текст, который откроется по нажатию"}" aria-pressed="${it.info != null}">¶</button>`}
+          <button type="button" class="ico${it.time != null ? " on" : ""}" data-time="${k}" title="${it.time != null ? "Убрать время" : "Добавить время"}" aria-pressed="${it.time != null}">🕓</button>
+          <button type="button" class="ico${it.opt ? " on" : ""}" data-opt="${k}" title="${it.opt ? "Убрать из опций" : "Сделать опцией за доплату"}" aria-pressed="${!!it.opt}">🪙</button>
           <button type="button" class="ico" data-del-it="${k}" title="Удалить пункт" aria-label="Удалить пункт">✕</button>
+          </div>
+          ${!it.opt && it.info != null ? `<textarea class="grow it-info" rows="2" data-iinfo="${k}" placeholder="Подробнее: что посмотрим, сколько идти, что взять… (откроется у туриста по нажатию)">${esc(it.info)}</textarea>` : ""}
         </div>`).join("")}
       </div>
+      <details class="split-box"${d.desc ? " open" : ""}>
+        <summary>${d.desc ? "⚠ Текст дня одним абзацем — туристу его трудно читать. Разбейте на пункты" : "Есть сплошной текст дня? Вставьте — конструктор разобьёт его на пункты"}</summary>
+        <textarea data-f="desc" class="grow" rows="3" placeholder="Вставьте текст дня целиком. Каждое предложение станет пунктом; «(за дополнительную плату)» — опцией.">${esc(d.desc || "")}</textarea>
+        <button type="button" class="ghost" data-split="${i}">Разбить на пункты</button>
+      </details>
       <div class="day-tools"><button type="button" class="ghost" data-add-it="${i}">+ пункт</button>
         <button type="button" class="ghost opt-add" data-add-opt="${i}">+ опция за доплату</button>
         <button type="button" class="ghost danger" data-del-day="${i}">Удалить день</button></div>
     </div>`;
   }).join("") + `<button type="button" class="ghost" id="add-day" style="margin-top:10px">+ день</button>`;
   renderOpts();
+  requestAnimationFrame(growAll);   // высоту полей считаем, когда раскладка готова (иначе поле «вырастает» по узкой ширине)
 }
 
 /* =========================================================
@@ -542,6 +576,9 @@ document.addEventListener("input", e => {
   const d = parsed.days[+box.dataset.i];
   if (e.target.dataset.f) { d[e.target.dataset.f] = e.target.value; if (e.target.dataset.f === "title") $("dayrow-" + box.dataset.i).querySelector(".day-t").textContent = e.target.value; }
   if (e.target.dataset.it != null) d.items[+e.target.dataset.it].t = e.target.value;
+  if (e.target.dataset.iinfo != null) d.items[+e.target.dataset.iinfo].info = e.target.value;
+  if (e.target.dataset.itime != null) d.items[+e.target.dataset.itime].time = e.target.value;
+  if (e.target.dataset.f === "lead") { const c = box.querySelector("[data-cnt]"); if (c) c.textContent = e.target.value.length + "/140"; }
   refreshDayTags();
 });
 document.addEventListener("click", e => {
@@ -564,13 +601,25 @@ document.addEventListener("click", e => {
   const box = e.target.closest(".day-open"); if (!box) return;
   const d = parsed.days[+box.dataset.i];
   const op = e.target.closest("[data-opt]"), del = e.target.closest("[data-del-it]"), add = e.target.closest("[data-add-it]"), addO = e.target.closest("[data-add-opt]");
-  if (op) { const it = d.items[+op.dataset.opt]; it.opt = !it.opt; }
+  const inf = e.target.closest("[data-info]"), tm = e.target.closest("[data-time]"), sp = e.target.closest("[data-split]");
+  let focusSel = null;
+  if (inf) { const it = d.items[+inf.dataset.info];
+    if (it.info != null && it.info.trim() && !confirm("Убрать «Подробнее»? Текст пропадёт.")) return;
+    if (it.info != null) delete it.info; else { it.info = ""; focusSel = `[data-iinfo="${inf.dataset.info}"]`; } }
+  else if (tm) { const it = d.items[+tm.dataset.time]; if (it.time != null) delete it.time; else { it.time = ""; focusSel = `[data-itime="${tm.dataset.time}"]`; } }
+  else if (sp) {
+    const n = splitToItems(d.desc || "");
+    if (!n.length) { alert("Вставьте текст дня в поле выше."); return; }
+    d.items.push(...n); d.desc = "";
+  }
+  else if (op) { const it = d.items[+op.dataset.opt]; it.opt = !it.opt; }
   else if (del) d.items.splice(+del.dataset.delIt, 1);
   else if (add) d.items.push({ t: "", opt: false });
   else if (addO) d.items.push({ t: "", opt: true, o: {} });   // опция сразу помечена 🪙 — появится в шаге 7
   else return;
   renderDays(); saveSoon();
   if (add || addO) { const inputs = document.querySelectorAll(".day-open [data-it]"); inputs[inputs.length - 1].focus(); }
+  if (focusSel) { const el = document.querySelector(".day-open " + focusSel); if (el) el.focus(); }
 });
 // Многострочные поля (.grow) растут вместе с текстом — весь абзац виден сразу.
 // .oneline — это «строка», которая просто переносится на экране: Enter не создаёт новую строку, вставленные переносы — пробелы
@@ -581,6 +630,7 @@ const growAll = () => document.querySelectorAll("textarea.grow").forEach(autoGro
 // значение вписала программа (восстановление, разбор текста) или раскрыли шаг — подогнать высоту
 document.addEventListener("click", e => { if (e.target.closest(".step-h, [data-day], #manual, #parse")) setTimeout(growAll, 0); });
 window.addEventListener("load", () => setTimeout(growAll, 300));
+window.addEventListener("resize", () => requestAnimationFrame(growAll));
 document.addEventListener("input", e => { if (e.target.matches && e.target.matches("textarea.grow")) autoGrow(e.target); });
 new MutationObserver(() => document.querySelectorAll("textarea.grow").forEach(el => { if (!el.dataset.g) { el.dataset.g = 1; autoGrow(el); } }))
   .observe(document.body, { childList: true, subtree: true });
@@ -1256,10 +1306,17 @@ function buildTrip() {
       const items = n === d.from ? d.items.filter(it => it.t.trim()) : [{ t: `Продолжение программы: ${d.title}`, opt: false }];
       T.days.push({
         date, title: d.title || `День ${n}`,
+        lead: n === d.from ? String(d.lead || "").trim() : "",
         text: n === d.from ? String(d.desc || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean) : [],
         meeting: d.time || d.place ? { time: d.time || null, place: d.place || "" } : { time: null, wa: "время и место" },
         items: items.map(it => {
-          if (!it.opt) return { t: it.t.trim() };
+          if (!it.opt) {
+            const r = { t: it.t.trim() };
+            if (it.time) r.time = it.time;
+            const info = String(it.info || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+            if (info.length) r.info = info;
+            return r;
+          }
           // Опция: пункт дня ссылается на карточку по id (в приложении строка ведёт в описание)
           const o = it.o || {}, id = `o${T.options.length + 1}`, title = (o.title != null ? o.title : optTitle(it.t)).trim() || optTitle(it.t);
           const adult = num(o.adult), child = num(o.child);

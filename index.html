@@ -633,6 +633,10 @@ ul.terms { margin: 0; padding-left: 1.1em; color: var(--muted); display: flex; f
 .terms-card summary { list-style: none; cursor: pointer; } .terms-card summary::-webkit-details-marker { display: none; }
 .terms-card summary h3::after { content: " ›"; color: var(--muted); }
 .terms-card h4 { margin: 8px 0 2px; font-size: .95rem; }
+/* «Коротко о дне» и время пункта */
+.day-lead { font-size: 1.02rem; line-height: 1.4; color: var(--ink); margin: 2px 0 0; }
+.pr-lead { font-size: .82rem; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.it-time { font-variant-numeric: tabular-nums; color: var(--accent); margin-right: 2px; }
 /* иконки вместо эмодзи (icons.js) */
 .ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .ic-ok { color: #1E7A46; } .ic-bad { color: #B42318; } .ic-late { color: #B4530A; } .ic-none { color: #9AA0AA; }

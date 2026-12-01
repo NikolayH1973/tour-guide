@@ -3,7 +3,7 @@
    без интернета — последняя сохранённая. */
 
 // Меняйте версию, если меняется список файлов ниже
-const CACHE = "tour-guide-v38";
+const CACHE = "tour-guide-v39";
 const FILES = ["/", "/index.html", "/icons.js", "/app.js", "/guide.html", "/sb.js", "/trip.json", "/i18n/ru.json", "/manifest.json", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png",
   // встроенные шрифты — чтобы и без сети было «как на макете» (все наборы букв: кириллица, латиница, вьетнамский)
   "/fonts/fonts.css", ...["inter", "manrope"].flatMap(f => ["latin", "latin-ext", "cyrillic", "vietnamese"].map(s => `/fonts/${f}-${s}-wght-normal.woff2`))];
