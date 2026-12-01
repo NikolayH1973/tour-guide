@@ -1042,7 +1042,9 @@ const AIRLINES = { EK: "Emirates", LY: "El Al", FZ: "flydubai", "6H": "Israir", 
   HV: "Transavia", TO: "Transavia France", XQ: "SunExpress", V7: "Volotea", NO: "Neos", EN: "Air Dolomiti", GQ: "Sky Express",
   QS: "Smartwings", OK: "Czech Airlines", FB: "Bulgaria Air", JU: "Air Serbia", OU: "Croatia Airlines", SN: "Brussels Airlines",
   A9: "Georgian Airways", KC: "Air Astana", PS: "UIA", "4U": "Germanwings", LS: "Jet2", BY: "TUI", X3: "TUI fly", "8Q": "Onur Air" };
-const airlineName = code => AIRLINES[String(code || "").trim().toUpperCase()] || "";
+let AIRLINES_EXT = {};   // большой справочник подгружается следом; свой список важнее (в открытой базе бывают старые названия)
+const airlineName = code => { const c = String(code || "").trim().toUpperCase(); return AIRLINES[c] || AIRLINES_EXT[c] || ""; };
+fetch("data/airlines.json").then(r => r.json()).then(j => { AIRLINES_EXT = j.airlines || {}; refreshLegs("out"); refreshLegs("back"); }).catch(() => {});
 
 const LEGS = { out: [], back: [] };
 const OPEN = { out: 0, back: 0 };   // какой сегмент раскрыт в каждом направлении
@@ -1152,8 +1154,9 @@ function renderLegs(dir) {
         <label data-tzf="arr">Часовой пояс прилёта<select data-l="arrTz">${tzOptions(l.arrTz)}</select></label>
       </div>
       <div class="seg-grid seg-g3">
-        <label>Авиакомпания <span class="air-name" id="air-${dir}-${i}"></span><input data-l="airline" value="${esc(l.airline || "")}" placeholder="сама по номеру рейса"></label>
-        <label>Номер рейса — из билета<input data-l="no" value="${esc(l.no)}" placeholder="появится с билетами"></label>
+        <label>Номер рейса — из билета<input data-l="no" value="${esc(l.no)}" placeholder="например, W4 6528"></label>
+        <label>Код авиакомпании<input data-l="airline" value="${esc(l.airline || "")}" placeholder="сам по номеру рейса"></label>
+        <label>Название — его увидят туристы <span class="air-name" id="air-${dir}-${i}"></span><input data-l="airlineTitle" value="${esc(l.airlineTitle || airlineName(l.airline))}" placeholder="например, Wizz Air"></label>
       </div>
     </div>`;
   });
@@ -1180,8 +1183,11 @@ function refreshLegs(dir) {
                sel.hidden = [...sel.children].every(x => x.hidden); }
     const nx = document.querySelector(`.leg[data-dir="${dir}"][data-n="${i}"] [data-l="next"]`); if (nx) nx.checked = l.next;
     const dt = document.querySelector(`.leg[data-dir="${dir}"][data-n="${i}"] [data-l="date"]`); if (dt && document.activeElement !== dt) dt.value = l.date || "";
+    // название: из справочника, пока его не вписали руками
+    if (!l.titleManual) { l.airlineTitle = airlineName(l.airline);
+      const ti = document.querySelector(`.leg[data-dir="${dir}"][data-n="${i}"] [data-l="airlineTitle"]`); if (ti && document.activeElement !== ti) ti.value = l.airlineTitle; }
     const a = $(`air-${dir}-${i}`);
-    if (a) a.textContent = airlineName(l.airline) ? "— " + airlineName(l.airline) : l.airline ? "— названия в справочнике нет, туристы увидят код " + l.airline : "";
+    if (a) a.textContent = l.airline && !l.airlineTitle ? "— в справочнике нет, впишите название" : l.titleManual && airlineName(l.airline) && airlineName(l.airline) !== l.airlineTitle ? "— вписано вручную" : "";
     const lay = $(`lay-${dir}-${i}`);
     if (lay) { const bad = l._lay != null && (l._lay < 0 || l._lay > 864e5);
                lay.className = "lay" + (bad ? " bad" : "");
@@ -1217,6 +1223,7 @@ document.addEventListener("input", e => {
   if (k === "next") l.nextManual = true;          // поставил/снял сам — больше не трогаем
   if (k === "date") l.dateManual = true;
   if (k === "airline") { l.airline = l.airline.toUpperCase(); l.airlineManual = !!l.airline; }
+  if (k === "airlineTitle") l.titleManual = !!l.airlineTitle.trim();   // вписал название сам — справочник его не трогает
   if (k === "no" && !l.airlineManual) {
     // «W4 6528» → код «W4»: две буквы/цифры перед номером
     const m = String(l.no).trim().toUpperCase().match(/^([A-Z0-9]{2})\s*\d/);
@@ -1301,7 +1308,7 @@ function buildTrip() {
       const date = l.date || defDate, tz = l._dtz || (dir === "out" ? home : tz0);
       const no = l.no.trim().toUpperCase().replace(/\s+/g, "");
       const code = (l.airline || "").trim().toUpperCase() || no.replace(/\d.*/, "");
-      return { no: /\d/.test(no) ? no : "", airline: code, airlineName: airlineName(code), from: l.from.trim(), to: l.to.trim(), dep: l.dep, arr: l.arr + (l.next ? " (+1)" : ""),
+      return { no: /\d/.test(no) ? no : "", airline: code, airlineName: String(l.airlineTitle || "").trim() || airlineName(code), from: l.from.trim(), to: l.to.trim(), dep: l.dep, arr: l.arr + (l.next ? " (+1)" : ""),
                date, at: l.dep ? `${date}T${l.dep}:00${tzOffset(tz, date)}` : null, tz, tzName: tzName(tz),
                arrTz: l._atz || "", durMin: l._dur > 0 ? Math.round(l._dur / 6e4) : null };
     });
