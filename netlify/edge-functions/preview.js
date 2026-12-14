@@ -31,7 +31,9 @@ export default async (req, context) => {
   const title = tour && tour.title ? tour.title : "Карманный гид";
   const desc = tour ? [tour.eyebrow, "программа, отели, помощь в поездке"].filter(Boolean).join(" · ")
                     : "Программа тура, отели, помощь и полезное — для группы в поездке";
-  const img = url.origin + "/icon-512.png";
+  // Маленькая картинка (180 px): WhatsApp показывает её значком сбоку. Картинку от 300 px он растягивает
+  // на всё сообщение — Николаю так не понравилось (14.12)
+  const img = url.origin + "/apple-touch-icon.png";
   const meta = `
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Карманный гид">
@@ -39,8 +41,8 @@ export default async (req, context) => {
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${esc(url.href)}">
 <meta property="og:image" content="${esc(img)}">
-<meta property="og:image:width" content="512">
-<meta property="og:image:height" content="512">
+<meta property="og:image:width" content="180">
+<meta property="og:image:height" content="180">
 <meta name="twitter:card" content="summary">
 <meta name="description" content="${esc(desc)}">`;
   const html = (await res.text())
