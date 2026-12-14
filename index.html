@@ -801,6 +801,10 @@ function applyI18n() {
 const getJSON = url => fetch(url).then(r => { if (!r.ok) throw new Error(url + ": HTTP " + r.status); return r.json(); });
 // ?draft — предпросмотр из конструктора: данные берём из памяти браузера, а не из trip.json
 const DRAFT = new URLSearchParams(location.search).has("draft");
+// ?draft&embed — живой предпросмотр внутри конструктора (14.12): без машины времени, подсказок установки, статистики;
+// &day=ГГГГ-ММ-ДД — какой день показать (агентство выбирает его в конструкторе)
+const EMBED = DRAFT && new URLSearchParams(location.search).has("embed");
+const EMBED_DAY = EMBED ? (new URLSearchParams(location.search).get("day") || "").replace(/[^0-9-]/g, "") : "";
 let NO_DRAFT = false;   // ?draft открыли на устройстве, где конструктора не было (например, ссылку переслали на телефон)
 /* ?t=имя — тур из базы данных (Supabase). Спрашиваем функцию get_tour: она отдаёт тур
    только по точному имени и только опубликованный. Публичный ключ — не секрет: что можно,
@@ -845,7 +849,7 @@ loadTrip()
     document.title = data.title + " — карманный гид";
     document.getElementById("hdr-title").textContent = data.title;
     document.getElementById("hdr-eyebrow").textContent = data.eyebrow || "";
-    if (TM_ON) timeMachine(data);
+    if (TM_ON && !EMBED) timeMachine(data);
     if (NO_DRAFT) {   // не молчим: иначе кажется, что показан черновик, а это тур сайта
       const n = document.createElement("div"); n.className = "nodraft"; n.textContent = tx("noDraft");
       document.body.prepend(n);

@@ -58,7 +58,7 @@ function plural(n, one, few, many) {
   return many;
 }
 
-let preview = null; // дата для предпросмотра (до поездки)
+let preview = (typeof EMBED !== "undefined" && EMBED && EMBED_DAY) || null; // дата для предпросмотра (до поездки); в конструкторе — выбранный день
 
 /* ===== Отели по датам =====
    Тур по нескольким городам: TOUR.hotels = [{ name, address, from, to, … }],
@@ -757,6 +757,7 @@ function dayStripHtml(curDate) {
 // Подсказка «Поставьте на экран Домой»: только в браузере телефона, пока не установлено, и не чаще раза в 3 дня после «Не сейчас».
 // Зачем: Safari на iPhone стирает память сайта через 7 дней без захода — вместе с записями на опции.
 function installHintHtml() {
+  if (typeof EMBED !== "undefined" && EMBED) return "";
   const standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
   if (standalone || !/iPhone|iPad|Android/i.test(navigator.userAgent) || Date.now() < store.get("installLater", 0)) return "";
   return `<article class="card install-hint">
@@ -895,6 +896,7 @@ function termsHtml() {
 /* Полоса «Просмотр дня» — на всех вкладках, где от даты что-то зависит (Сегодня, Программа, Места).
    Иначе в «Программе» видны галочки у ещё не прошедших дней и непонятно почему (замечание 14.12). */
 function pvBar() {
+  if (typeof EMBED !== "undefined" && EMBED) return "";   // в конструкторе день выбирают там же
   if (!preview || preview === tripToday()) return "";
   return `<div class="preview-bar"><span>${tx("k79", `${wday(preview)}, ${fmt(preview)}`)}</span><button type="button" data-pv-exit>${tx("k80")}</button></div>`;
 }
@@ -2244,7 +2246,7 @@ var STATS = (() => {   // var, а не const: show() может спросить
     history.replaceState(null, "", location.pathname + location.hash);   // убираем ?nostats из адреса
     setTimeout(() => toast(off ? tx("k385") : tx("k386")), 600);
   }
-  const enabled = () => !store.get("noStats", false) && (location.protocol === "https:" || location.hostname === "localhost");
+  const enabled = () => !(typeof EMBED !== "undefined" && EMBED) && !store.get("noStats", false) && (location.protocol === "https:" || location.hostname === "localhost");
   let id = store.get("did", "");
   if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).toLowerCase(); store.set("did", id); }
   const ua = navigator.userAgent;
