@@ -1198,8 +1198,66 @@ function shelves() {
 }
 
 /* Под-экран 1: главный */
+/* «Места» для тура без своей подборки мест (любой тур из конструктора) — план от 1.12, пункты А + Б:
+   Б. «Рядом» — кнопки поиска в Google Картах: аптека, супермаркет, банкомат… у отеля или там, где я сейчас;
+   А. «Места программы» — собраны из пунктов дней сами; у каждого «На карте». Агентству ничего делать не нужно. */
+let nearMode = "hotel";
+const NEAR = [["💊", "pharmacy", "nearPharm"], ["🛍", "supermarket", "nearShop"], ["💵", "ATM", "nearAtm"],
+              ["🍵", "cafe", "nearCafe"], ["🍽", "restaurant", "nearFood"], ["💰", "currency exchange", "nearFx"]];
+const mapsQ = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+// Пункт программы → места. Берём первое предложение и убираем «вечером», «затем»…
+// «Обзорная экскурсия: мавзолей, храм» → два места (мавзолей, храм) — общие слова до двоеточия не место.
+// «Целый день в бухте Халонг: круиз…» → «Целый день в бухте Халонг» — само место стоит до двоеточия.
+// Служебные пункты (перелёт, размещение, ужин в отеле, свободное время) — не места.
+const NOT_PLACE = /(вылет|прил[её]т|перел[её]т|трансфер|размещени|заселени|завтрак|ужин в отел|свободн|отдых в отел|возвращени|ночь в |ночлег|встреча с гид|^сбор|переезд|выезд|регистраци|^обед|^ужин)/i;
+const GENERIC = /^(обзорная экскурсия|пешеходная экскурсия|экскурсия|прогулка|поездка|посещение|осмотр|знакомство)(?=[\s:]|$)/i;
+const upFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
+function placeNames(t) {
+  let s = String(t || "").split(/\.\s|\.$/)[0].trim();
+  s = s.replace(/^(утром|днём|днем|вечером|после обеда|затем|далее|по желанию)[,:]?\s+/i, "");
+  if (!s || NOT_PLACE.test(s)) return [];
+  const [head, tail] = [s.split(":")[0].trim(), s.split(":").slice(1).join(":").trim()];
+  if (tail && GENERIC.test(head)) return tail.split(/,|\sи\s/).map(x => x.trim()).filter(x => x.length > 2 && !NOT_PLACE.test(x)).slice(0, 4).map(upFirst);
+  return head.length > 2 ? [upFirst(head)] : [];
+}
+function progPlaces() {
+  const today = preview || tripToday(), sfx = (TOUR.city && TOUR.city.mapSuffix) || "";
+  return TOUR.days.map((d, i) => {
+    const area = String(d.title || "").split(/[–—-]/).pop().trim();   // «Катания – Таормина» → Таормина
+    const list = d.items.flatMap(it => {
+      const opt = it.opt && TOUR.options.find(o => o.id === it.opt);
+      return placeNames(opt ? opt.title : it.t).map(name => ({ name, opt, q: [name, area, sfx].filter(Boolean).join(", ") }));
+    });
+    return { d, i, list, past: d.date < today, isToday: d.date === today };
+  }).filter(x => x.list.length);
+}
+function placesLite() {
+  const h = TOUR.hotel || {}, where = [h.name, h.address].filter(Boolean).join(", ");
+  const near = NEAR.map(([ic, en, key]) => `<a class="near-btn" href="${mapsQ(nearMode === "me" || !where ? en : en + " near " + where)}" target="_blank" rel="noopener">${ic} ${tx(key)}</a>`).join("");
+  const days = progPlaces();
+  return `<div class="stack">
+    <article class="card">
+      <h3>${tx("nearTitle")}</h3>
+      ${where ? `<div class="seg-tabs seg-small" role="tablist">
+        <button type="button" role="tab" data-near="hotel" aria-selected="${nearMode === "hotel"}">${tx("nearHotel")}</button>
+        <button type="button" role="tab" data-near="me" aria-selected="${nearMode === "me"}">${tx("nearMe")}</button></div>
+        <p class="small muted">${nearMode === "hotel" ? esc(where) : tx("nearMeHint")}</p>` : `<p class="small muted">${tx("nearMeHint")}</p>`}
+      <div class="near-grid">${near}</div>
+    </article>
+    ${days.length ? `<section aria-label="${tx("progPlaces")}">
+      <div class="shelf-h"><div><h2>${tx("progPlaces")}</h2><p class="small muted">${tx("progPlacesSub")}</p></div></div>
+      <div class="stack" style="gap:8px">${days.map(({ d, i, list, past, isToday }) => `
+        <article class="card pp-day${past ? " past" : ""}${isToday ? " today" : ""}">
+          <span class="eyebrow">${tx("dayN", i + 1)} · ${wday(d.date)}, ${fmt(d.date)}${isToday ? " · " + tx("prToday") : ""}</span>
+          ${list.map(p => `<div class="pp-row"><span class="pp-name">${p.opt ? `<a href="#program/opt-${esc(p.opt.id)}" data-go="program/opt-${esc(p.opt.id)}">${esc(p.name)}</a> <span class="dob">${tx("dobOpt")}</span>` : esc(p.name)}</span>
+            <a class="pp-map" href="${mapsQ(p.q)}" target="_blank" rel="noopener">📍 ${tx("onMap")}</a></div>`).join("")}
+        </article>`).join("")}</div>
+    </section>` : ""}
+    <p class="small muted">${tx("placesLiteNote")}</p>
+  </div>`;
+}
 function placesHome() {
-  if (!TOUR.places.length) return `<div class="stack"><article class="card"><p>${tx("noPlaces")}</p></article></div>`;
+  if (!TOUR.places.length) return placesLite();
   const chip = k => `<a class="chip" href="#places/cat/${k}" data-go="places/cat/${k}">${CAT_ICON[k]} ${esc(CATS[k])}</a>`;
   return `<div class="stack">
     <div class="tools2">
@@ -2004,6 +2062,7 @@ document.addEventListener("click", e => {
   // «Призрачный» click сразу после перехода по pointerup может попасть в кнопку нового экрана — гасим его
   if (Date.now() - lastTapNav < 350) { e.preventDefault(); return; }
   if (e.target.closest("[data-more-cats]")) { moreCats = !moreCats; renderPlaces(); return; }
+  const nearB = e.target.closest("[data-near]"); if (nearB) { nearMode = nearB.dataset.near; renderPlaces(); return; }
   const pt = e.target.closest("[data-ptab]");
   if (pt) { setProgTab(pt.dataset.ptab); window.scrollTo(0, 0); return; }
   if (e.target.closest("#prog-all")) { progAllOpen = !progAllOpen; progDaysOpen.clear(); renderProgram(); return; }
