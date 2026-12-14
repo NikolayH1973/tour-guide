@@ -771,9 +771,7 @@ function renderToday() {
   const idx = TOUR.days.findIndex(d => d.date === today);
   let html = "";
 
-  if (preview && preview !== real) {
-    html += `<div class="preview-bar"><span>${tx("k79", fmt(preview))}</span><button type="button" id="pv-exit">${tx("k80")}</button></div>`;
-  }
+  html += pvBar();
 
   if (idx >= 0) {
     const d = TOUR.days[idx], prev = TOUR.days[idx - 1], next = TOUR.days[idx + 1];
@@ -892,10 +890,16 @@ function termsHtml() {
   const body = blk(tx("trIn"), TOUR.included) + blk(tx("trOut"), TOUR.notIncluded) + blk(tx("trTerms"), TOUR.terms);
   return body ? `<details class="card terms-card"><summary><h3>${tx("trTitle")}</h3></summary>${body}</details>` : "";
 }
+/* Полоса «Просмотр дня» — на всех вкладках, где от даты что-то зависит (Сегодня, Программа, Места).
+   Иначе в «Программе» видны галочки у ещё не прошедших дней и непонятно почему (замечание 14.12). */
+function pvBar() {
+  if (!preview || preview === tripToday()) return "";
+  return `<div class="preview-bar"><span>${tx("k79", `${wday(preview)}, ${fmt(preview)}`)}</span><button type="button" data-pv-exit>${tx("k80")}</button></div>`;
+}
 function renderProgram() {
   const today = preview || tripToday();
   $("#v-program").dataset.tab = PROG_TAB;
-  $("#v-program").innerHTML = `<div class="stack">
+  $("#v-program").innerHTML = `${pvBar()}<div class="stack">
     ${progTabs()}
     <div class="prog-days stack">
     <div class="prog-tools"><span class="small muted">${tx("k118short")}</span><button type="button" class="su-link" id="prog-all">${progAllOpen ? tx("collapseAll") : tx("expandAll")}</button></div>
@@ -1523,7 +1527,7 @@ function renderPlaces() {
   else if (kind === "walk" && TOUR.walks.find(w => w.id === arg)) html = walkPage(TOUR.walks.find(w => w.id === arg));
   else if (kind === "near") html = placesNear();
   else html = placesHome();     // неизвестный адрес — показываем главный, а не пустой экран
-  $("#v-places").innerHTML = html;
+  $("#v-places").innerHTML = pvBar() + html;
   // Полка «Места программы» открывается на сегодняшнем (или ближайшем следующем) дне; прошедшие — левее
   const rail = $("#v-places [data-rail=prog]");
   if (rail) {
@@ -2101,7 +2105,7 @@ document.addEventListener("click", e => {
   if (e.target.closest("#ih-later")) { store.set("installLater", Date.now() + 3 * 864e5); renderToday(); return; }
   const pv = e.target.closest("[data-pv]");
   if (pv) { preview = pv.dataset.pv; renderToday(); renderProgram(); renderPlaces(); window.scrollTo(0, 0); return; }
-  if (e.target.closest("#pv-exit")) { preview = null; renderToday(); renderProgram(); renderPlaces(); return; }
+  if (e.target.closest("[data-pv-exit]")) { preview = null; renderToday(); renderProgram(); renderPlaces(); return; }
   const pvGo = e.target.closest("[data-pv-go]");   // не «go»: так уже называется функция перехода, имя её бы «затенило»
   if (pvGo) { preview = pvGo.dataset.pvGo; renderToday(); renderProgram(); renderPlaces(); location.hash = "today"; return; }
   const nb = e.target.closest("[data-near]");
