@@ -126,7 +126,8 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 .pl-day { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
 .pl-h { font-weight: 600; font-size: .9rem; margin-bottom: 6px; }
 .pl-h .muted { font-weight: 400; }
-.pl-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.pl-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; flex-wrap: wrap; }
+.pl-hint { flex-basis: 100%; margin-left: 28px; font-size: .8rem; color: var(--warn); background: var(--warn-bg); border-radius: 8px; padding: 6px 10px; }
 .pl-row input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--accent); margin: 0; }
 .pl-row .pl-name { flex: 1; min-width: 0; margin: 0; padding: 7px 10px; }
 .pl-row.off .pl-name { text-decoration: line-through; color: var(--muted); background: var(--bg); }
@@ -557,12 +558,24 @@ function plFinal(d) {
   const own = (pl.own || []).map((name, j) => ({ name, own: j, on: true, shown: name }));
   return [...auto, ...own];
 }
+/* Подсказка к названию места: «На карте» ищет по этому тексту, поэтому одна строка — одно место,
+   которое можно найти на карте. Пояснения («вечером», «свободное время») поиску только мешают. */
+function plHint(name) {
+  const s = String(name || "").trim();
+  if (!s) return "";
+  if (/\sи\s/i.test(s)) return "Похоже, здесь два места. Добавьте второе отдельной строкой — у каждого будет своя кнопка «На карте».";
+  if (/(время|прогулк|вечером|утром|днём|днем|по желанию|свободн|шопинг|отдых|поездк|экскурси|знакомств|посещени)/i.test(s))
+    return "«На карте» ищет по названию. Слова вроде «прогулка», «вечером», «свободное время» мешают поиску — оставьте само место.";
+  if (s.length > 40) return "Длинновато. Лучше одно место в строке — так «На карте» найдёт его точно.";
+  return "";
+}
+const plHintHtml = name => `<div class="pl-hint" data-pl-hint${plHint(name) ? "" : " hidden"}>${esc(plHint(name))}</div>`;
 function renderPlacesStep() {
   if (!parsed || !$("places-b")) return;
   $("places-b").innerHTML = parsed.days.map((d, k) => {
     const rows = plFinal(d).map(p => p.own != null
-      ? `<div class="pl-row"><span class="pl-sp">＋</span><input class="pl-name" data-pl-own="${k}|${p.own}" value="${esc(p.shown)}" placeholder="Название места, например: Музей мафии"><button type="button" class="ico" data-pl-del="${k}|${p.own}" title="Удалить" aria-label="Удалить">✕</button></div>`
-      : `<div class="pl-row${p.on ? "" : " off"}"><input type="checkbox" data-pl-on="${k}|${esc(p.key)}" ${p.on ? "checked" : ""} aria-label="Показывать туристам"><input class="pl-name" data-pl-ren="${k}|${esc(p.key)}" value="${esc(p.shown)}" ${p.on ? "" : "disabled"}>${p.optKey ? `<span class="tag opt">опция</span>` : p.city ? `<span class="tag">город</span>` : ""}</div>`).join("");
+      ? `<div class="pl-row"><span class="pl-sp">＋</span><input class="pl-name" data-pl-own="${k}|${p.own}" value="${esc(p.shown)}" placeholder="Название места, например: Музей мафии"><button type="button" class="ico" data-pl-del="${k}|${p.own}" title="Удалить" aria-label="Удалить">✕</button>${plHintHtml(p.shown)}</div>`
+      : `<div class="pl-row${p.on ? "" : " off"}"><input type="checkbox" data-pl-on="${k}|${esc(p.key)}" ${p.on ? "checked" : ""} aria-label="Показывать туристам"><input class="pl-name" data-pl-ren="${k}|${esc(p.key)}" value="${esc(p.shown)}" ${p.on ? "" : "disabled"}>${p.optKey ? `<span class="tag opt">опция</span>` : p.city ? `<span class="tag">город</span>` : ""}${p.on ? plHintHtml(p.shown) : ""}</div>`).join("");
     return `<div class="pl-day"><div class="pl-h">${d.from === d.to ? "День " + d.from : "Дни " + d.from + "–" + d.to} <span class="muted">· ${esc(d.title || "")}</span></div>
       ${rows || `<div class="pl-none">Мест не нашли — день без экскурсий или переезд. Можно добавить своё.</div>`}
       <button type="button" class="ghost pl-add" data-pl-add="${k}">+ место</button></div>`;
@@ -575,7 +588,13 @@ document.addEventListener("change", e => {
   c.checked ? off.delete(key) : off.add(key); pl.off = [...off];
   renderPlacesStep(); saveSoon();
 });
+// Подсказку обновляем на лету, без перерисовки шага (иначе пропадёт курсор в поле)
+function plHintLive(input) {
+  const h = input.closest(".pl-row").querySelector("[data-pl-hint]"); if (!h) return;
+  const t = plHint(input.value); h.textContent = t; h.hidden = !t;
+}
 document.addEventListener("input", e => {
+  if (e.target.closest("[data-pl-ren], [data-pl-own]")) plHintLive(e.target);
   const r = e.target.closest("[data-pl-ren]");
   if (r) { const { pl, key } = plOf(r.dataset.plRen); pl.ren = pl.ren || {}; const v = r.value; if (v.trim().toLowerCase() === key) delete pl.ren[key]; else pl.ren[key] = v; return; }
   const o = e.target.closest("[data-pl-own]");
