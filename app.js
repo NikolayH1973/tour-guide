@@ -1268,6 +1268,27 @@ function progPlaces() {
     return { d, i, list, past: d.date < today, isToday: d.date === today };
   }).filter(x => x.list.length);
 }
+/* Значок места по слову в названии (как полки Лондона, но без ручной работы). Нет совпадения — город 🏙 или 📍. */
+const PP_ICONS = [
+  ["⛪", /собор|церк|храм|базилик|капелл|монастыр|аббатств|пагод|мечет|синагог/i],
+  ["🏰", /замок|крепост|цитадел|кастелло|башн|форт\b/i],
+  ["🏛", /музей|галере|театр|дворец|палаццо|вилл|некропол|амфитеатр|руин|раскоп|мавзоле|гробниц|почтамт|туннел/i],
+  ["🍷", /вин[оа]|винодел|дегустац|кухн|гастроном|мастер-класс/i],
+  ["⛰", /кратер|гора|вулкан|этн|вершин|ущель|пещер|скал/i],
+  ["🏖", /пляж|бухт|залив/i],
+  ["⚓", /порт|гаван|круиз|лодк|катер|пристан/i],
+  ["🌊", /мор[еяю]|набережн|остров|побережь|лагун|озер|рек[аи]|канал|дельт/i],
+  ["🛍", /рынок|ярмарк|базар|магазин/i],
+  ["🌳", /парк|сад\b|сады|заповедн|ботанич/i]];
+const ppIcon = p => (PP_ICONS.find(([, re]) => re.test(p.name)) || [p.city ? "🏙" : "📍"])[0];
+let ppAll = false;
+function ppDayHtml({ d, i, list, past, isToday }) {
+  return `<article class="card pp-day${past ? " past" : ""}${isToday ? " today" : ""}">
+    <span class="eyebrow">${past ? `<span class="pp-were">✅ ${tx("ppWere")}</span> · ` : ""}${tx("dayN", i + 1)} · ${wday(d.date)}, ${fmt(d.date)}${isToday ? " · " + tx("prToday") : ""}</span>
+    ${list.map(p => `<div class="pp-row"><span class="pp-ic" aria-hidden="true">${ppIcon(p)}</span><span class="pp-name">${p.city ? esc(p.name) : p.opt ? `<a href="#program/opt-${esc(p.opt.id)}" data-go="program/opt-${esc(p.opt.id)}">${esc(p.name)}</a> <span class="dob">${tx("dobOpt")}</span>` : esc(p.name)}</span>
+      <a class="pp-map" href="${mapsQ(p.q)}" target="_blank" rel="noopener">📍 ${tx("onMap")}</a></div>`).join("")}
+  </article>`;
+}
 function placesLite() {
   const h = TOUR.hotel || {}, where = [h.name, h.address].filter(Boolean).join(", ");
   const me = nearMode === "me" || !where;
@@ -1279,6 +1300,9 @@ function placesLite() {
   const near = NEAR.map(([ic, en, key]) => `<a class="near-btn" href="${mapsQ(en + " near " + at)}" target="_blank" rel="noopener">${ic} ${tx(key)}</a>`).join("");
   const meNote = meLL ? tx("nearMeOk") : meState === "wait" ? tx("nearMeWait") : meState === "no" ? tx("nearMeNo") : tx("nearMeHint");
   const days = progPlaces();
+  // Впереди — сегодня и ближайшие 2 дня, остальное по кнопке «Все дни»; прошедшие — свёрнуты внизу («Уже были»)
+  const ahead = days.filter(x => !x.past), gone = days.filter(x => x.past);
+  const soon = ahead.slice(0, 3), later = ahead.slice(3);
   return `<div class="stack">
     <article class="card">
       <h3>${tx("nearTitle")}</h3>
@@ -1290,14 +1314,10 @@ function placesLite() {
     </article>
     ${days.length ? `<section aria-label="${tx("progPlaces")}">
       <div class="shelf-h"><div><h2>${tx("progPlaces")}</h2><p class="small muted">${tx("progPlacesSub")}</p></div></div>
-      <div class="stack" style="gap:8px">${days.map(({ d, i, list, past, isToday }) => `
-        <article class="card pp-day${past ? " past" : ""}${isToday ? " today" : ""}">
-          <span class="eyebrow">${tx("dayN", i + 1)} · ${wday(d.date)}, ${fmt(d.date)}${isToday ? " · " + tx("prToday") : ""}</span>
-          ${list.map(p => `<div class="pp-row"><span class="pp-name">${p.city ? esc(p.name) : p.opt ? `<a href="#program/opt-${esc(p.opt.id)}" data-go="program/opt-${esc(p.opt.id)}">${esc(p.name)}</a> <span class="dob">${tx("dobOpt")}</span>` : esc(p.name)}</span>
-            <a class="pp-map" href="${mapsQ(p.q)}" target="_blank" rel="noopener">📍 ${tx("onMap")}</a></div>`).join("")}
-        </article>`).join("")}</div>
+      <div class="stack" style="gap:8px">${soon.map(ppDayHtml).join("")}
+        ${later.length ? (ppAll ? later.map(ppDayHtml).join("") : `<button type="button" class="btn ghost pp-more" data-pp-all>${tx("ppAllDays", later.length)}</button>`) : ""}
+        ${gone.length ? `<details class="card pp-gone"><summary>✅ ${tx("ppGone", gone.length)}</summary><div class="stack" style="gap:8px">${gone.map(ppDayHtml).join("")}</div></details>` : ""}</div>
     </section>` : ""}
-    <p class="small muted">${tx("placesLiteNote")}</p>
   </div>`;
 }
 function placesHome() {
@@ -2108,6 +2128,7 @@ document.addEventListener("click", e => {
   // «Призрачный» click сразу после перехода по pointerup может попасть в кнопку нового экрана — гасим его
   if (Date.now() - lastTapNav < 350) { e.preventDefault(); return; }
   if (e.target.closest("[data-more-cats]")) { moreCats = !moreCats; renderPlaces(); return; }
+  if (e.target.closest("[data-pp-all]")) { ppAll = true; renderPlaces(); return; }
   const nearB = e.target.closest("[data-nearmode]"); if (nearB) { nearMode = nearB.dataset.nearmode; renderPlaces(); return; }
   const pt = e.target.closest("[data-ptab]");
   if (pt) { setProgTab(pt.dataset.ptab); window.scrollTo(0, 0); return; }

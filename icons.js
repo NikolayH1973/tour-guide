@@ -15,6 +15,14 @@
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
     exchange: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
     toilet: '<path d="M7 12h13a1 1 0 0 1 1 1 5 5 0 0 1-5 5h-.6a1 1 0 0 0-.7 1.7l.6.6a1 1 0 0 1-.7 1.7H9a1 1 0 0 1-.7-1.7l.6-.6A1 1 0 0 0 8.2 18 5 5 0 0 1 4 13V4a2 2 0 0 1 2-2h1a1 1 0 0 1 1 1z"/>',
+    church: '<path d="M10 9h4M12 7v5"/><path d="M14 22v-4a2 2 0 0 0-4 0v4"/><path d="M18 22V5.6a1 1 0 0 0-.4-.8l-5-3a1 1 0 0 0-1.2 0l-5 3a1 1 0 0 0-.4.8V22"/><path d="M18 12h2a2 2 0 0 1 2 2v8H2v-8a2 2 0 0 1 2-2h2"/>',
+    castle: '<path d="M22 20v-9H2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2Z"/><path d="M18 11V4H6v7"/><path d="M15 22v-4a3 3 0 0 0-6 0v4"/><path d="M22 11V9M2 11V9M6 4V2M18 4V2M10 4V2M14 4V2"/>',
+    mountain: '<path d="m8 3 4 8 5-5 5 15H2L8 3z"/>',
+    beach: '<path d="M22 12a10 10 0 0 0-20 0Z"/><path d="M12 12v8a2 2 0 0 0 4 0"/><path d="M12 2v1"/>',
+    anchor: '<path d="M12 22V8"/><path d="M5 12H2a10 10 0 0 0 20 0h-3"/><circle cx="12" cy="5" r="3"/>',
+    waves: '<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
+    wine: '<path d="M8 22h8M7 10h10M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"/>',
+    tree: '<path d="M12 22v-7"/><path d="M12 15a6 6 0 0 0 4.5-10A6 6 0 0 0 7.5 5 6 6 0 0 0 12 15Z"/><path d="M9 22h6"/>',
     money: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
     camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
     volume: '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
@@ -77,7 +85,7 @@
   // эмодзи → [иконка, цвет-класс]. Цвет-класс нужен там, где цвет несёт смысл (статус рейса, «за доплату»).
   const MAP = {
     "✈": ["plane"], "🛬": ["plane"], "📍": ["pin"], "✅": ["check", "ok"], "🕓": ["clock"], "🕒": ["clock"], "🕰": ["clock"],
-    "📝": ["edit"], "✍": ["edit"], "💵": ["money"], "💱": ["exchange"], "🚻": ["toilet"], "💰": ["money"], "📷": ["camera"], "🔊": ["volume"], "🐢": ["slow"],
+    "📝": ["edit"], "✍": ["edit"], "💵": ["money"], "💱": ["exchange"], "⛪": ["church"], "🏰": ["castle"], "⛰": ["mountain"], "🏖": ["beach"], "⚓": ["anchor"], "🌊": ["waves"], "🍷": ["wine"], "🌳": ["tree"], "🚻": ["toilet"], "💰": ["money"], "📷": ["camera"], "🔊": ["volume"], "🐢": ["slow"],
     "🗣": ["speech"], "🤔": ["question"], "📊": ["chart"], "🟣": ["dot", "opt"], "🔴": ["dot", "bad"], "🟢": ["dot", "ok"],
     "🟠": ["dot", "late"], "⚪": ["dot", "none"], "🌙": ["moon"], "📌": ["bookmark"], "💬": ["chat"], "🧪": ["flask"],
     "🚶": ["walk"], "🔄": ["refresh"], "📋": ["clipboard"], "🍴": ["food"], "🗺": ["map"], "📅": ["calendar"], "🚇": ["train"],
