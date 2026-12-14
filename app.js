@@ -1209,7 +1209,7 @@ const mapsQ = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIC
 // «Обзорная экскурсия: мавзолей, храм» → два места (мавзолей, храм) — общие слова до двоеточия не место.
 // «Целый день в бухте Халонг: круиз…» → «Целый день в бухте Халонг» — само место стоит до двоеточия.
 // Служебные пункты (перелёт, размещение, ужин в отеле, свободное время) — не места.
-const NOT_PLACE = /(вылет|прил[её]т|перел[её]т|трансфер|размещени|заселени|завтрак|ужин в отел|свободн|отдых в отел|возвращени|ночь в |ночлег|встреча с гид|^сбор|переезд|выезд|регистраци|^обед|^ужин)/i;
+const NOT_PLACE = /(вылет|прил[её]т|перел[её]т|трансфер|размещени|заселени|завтрак|ужин в отел|свободн|отдых в отел|возвращени|ночь в |ночлег|встреча с гид|^сбор|переезд|выезд|регистраци|^обед|^ужин|^желающ|^по желанию|^кто захочет)/i;
 const GENERIC = /^(обзорная экскурсия|пешеходная экскурсия|экскурсия|прогулка|поездка|посещение|осмотр|знакомство)(?=[\s:]|$)/i;
 const upFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
 function placeNames(t) {
@@ -1239,8 +1239,8 @@ function placesLite() {
     <article class="card">
       <h3>${tx("nearTitle")}</h3>
       ${where ? `<div class="seg-tabs seg-small" role="tablist">
-        <button type="button" role="tab" data-near="hotel" aria-selected="${nearMode === "hotel"}">${tx("nearHotel")}</button>
-        <button type="button" role="tab" data-near="me" aria-selected="${nearMode === "me"}">${tx("nearMe")}</button></div>
+        <button type="button" role="tab" data-nearmode="hotel" aria-selected="${nearMode === "hotel"}">${tx("nearHotel")}</button>
+        <button type="button" role="tab" data-nearmode="me" aria-selected="${nearMode === "me"}">${tx("nearMe")}</button></div>
         <p class="small muted">${nearMode === "hotel" ? esc(where) : tx("nearMeHint")}</p>` : `<p class="small muted">${tx("nearMeHint")}</p>`}
       <div class="near-grid">${near}</div>
     </article>
@@ -2045,6 +2045,8 @@ document.addEventListener("pointerup", e => {
   const moved = Math.hypot(e.clientX - tapDown.x, e.clientY - tapDown.y) > 10;
   tapDown = null;
   if (moved) return;
+  const nm = e.target.closest("[data-nearmode]");   // «У отеля / Где я сейчас» — тоже по pointerup, чтобы касание не терялось
+  if (nm) { lastTapNav = Date.now(); nearMode = nm.dataset.nearmode; renderPlaces(); return; }
   const el = e.target.closest("[data-go], [data-back]");
   if (!el) return;
   lastTapNav = Date.now();
@@ -2062,7 +2064,7 @@ document.addEventListener("click", e => {
   // «Призрачный» click сразу после перехода по pointerup может попасть в кнопку нового экрана — гасим его
   if (Date.now() - lastTapNav < 350) { e.preventDefault(); return; }
   if (e.target.closest("[data-more-cats]")) { moreCats = !moreCats; renderPlaces(); return; }
-  const nearB = e.target.closest("[data-near]"); if (nearB) { nearMode = nearB.dataset.near; renderPlaces(); return; }
+  const nearB = e.target.closest("[data-nearmode]"); if (nearB) { nearMode = nearB.dataset.nearmode; renderPlaces(); return; }
   const pt = e.target.closest("[data-ptab]");
   if (pt) { setProgTab(pt.dataset.ptab); window.scrollTo(0, 0); return; }
   if (e.target.closest("#prog-all")) { progAllOpen = !progAllOpen; progDaysOpen.clear(); renderProgram(); return; }
