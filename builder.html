@@ -335,7 +335,7 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
   <section class="card step" id="step-places" hidden>
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">8</span><span class="step-t">Места для туристов</span><span class="step-s" id="st-places"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
-      <p class="muted">Туристы видят это во вкладке «Места»: по дням, у каждого места — кнопка «На карте». Места мы нашли сами: в названиях дней, в перечислениях («Экскурсия: собор, дворец, рынок») и в опциях. <b>Снимите галочку</b> с лишнего (город пересадки, «проезжаем»), <b>поправьте название</b>, если нужно, добавьте своё — «+ место».</p>
+      <p class="muted">Туристы видят это во вкладке «Места»: по дням, у каждого места — кнопка «На карте». Места мы нашли сами: в названиях дней и в перечислениях («Экскурсия: собор, дворец, рынок»). Город, где живёт группа, и темы дня («Музеи Парижа») пропускаем, опции здесь не нужны — у них свой экран. <b>Снимите галочку</b> с лишнего (город пересадки, «проезжаем»), <b>поправьте название</b>, если нужно, добавьте своё — «+ место».</p>
       <div id="places-b"></div>
     </div>
   </section>
@@ -590,8 +590,10 @@ function optList() {
    ========================================================= */
 function plSuggest(d) {
   normItems(d);
-  const items = d.items.filter(it => it.t.trim()).map(it => it.opt ? { t: it.t, optTitle: (it.o && it.o.title) || optTitle(it.t), optKey: it } : { t: it.t });
-  return PlacesAuto.suggest({ title: d.title, items }, d.from - 1, programDays());
+  const items = d.items.filter(it => it.t.trim()).map(it => it.opt ? { t: it.t, optKey: it } : { t: it.t });
+  // Город тура и город отеля этого дня — не места («Париж» в туре по Парижу), см. places-auto.js
+  const date = dayDate(d), h = date ? HOTELS.find(x => x.from && x.from <= date && (!x.to || date < x.to)) : null;
+  return PlacesAuto.suggest({ title: d.title, items }, d.from - 1, programDays(), [val("f-city"), h && h.city]);
 }
 function plFinal(d) {
   const pl = d.pl || {}, off = new Set(pl.off || []), ren = pl.ren || {};
@@ -616,7 +618,7 @@ function renderPlacesStep() {
   $("places-b").innerHTML = parsed.days.map((d, k) => {
     const rows = plFinal(d).map(p => p.own != null
       ? `<div class="pl-row"><span class="pl-sp">＋</span><input class="pl-name" data-pl-own="${k}|${p.own}" value="${esc(p.shown)}" placeholder="Название места, например: Музей мафии"><button type="button" class="ico" data-pl-del="${k}|${p.own}" title="Удалить" aria-label="Удалить">✕</button>${plHintHtml(p.shown)}</div>`
-      : `<div class="pl-row${p.on ? "" : " off"}"><input type="checkbox" data-pl-on="${k}|${esc(p.key)}" ${p.on ? "checked" : ""} aria-label="Показывать туристам"><input class="pl-name" data-pl-ren="${k}|${esc(p.key)}" value="${esc(p.shown)}" ${p.on ? "" : "disabled"}>${p.optKey ? `<span class="tag opt">опция</span>` : p.city ? `<span class="tag">город</span>` : ""}${p.on ? plHintHtml(p.shown) : ""}</div>`).join("");
+      : `<div class="pl-row${p.on ? "" : " off"}"><input type="checkbox" data-pl-on="${k}|${esc(p.key)}" ${p.on ? "checked" : ""} aria-label="Показывать туристам"><input class="pl-name" data-pl-ren="${k}|${esc(p.key)}" value="${esc(p.shown)}" ${p.on ? "" : "disabled"}>${p.on ? plHintHtml(p.shown) : ""}</div>`).join("");
     return `<div class="pl-day"><div class="pl-h">${d.from === d.to ? "День " + d.from : "Дни " + d.from + "–" + d.to} <span class="muted">· ${esc(d.title || "")}</span></div>
       ${rows || `<div class="pl-none">Мест не нашли — день без экскурсий или переезд. Можно добавить своё.</div>`}
       <button type="button" class="ghost pl-add" data-pl-add="${k}">+ место</button></div>`;
@@ -1479,7 +1481,6 @@ function buildTrip() {
 
   // Дни: «ДНИ 2–3» превращаются в два дня с одним названием
   T.days = []; T.options = [];
-  const optIdOf = new Map();   // пункт программы (объект) → id карточки опции: нужно для мест-опций
   const num = v => (v === "" || v == null || isNaN(+v) ? null : +v);
   parsed.days.forEach(d => {
     for (let n = d.from; n <= d.to; n++) {
@@ -1500,8 +1501,7 @@ function buildTrip() {
             return r;
           }
           // Опция: пункт дня ссылается на карточку по id (в приложении строка ведёт в описание)
-          const o = it.o || {}, id = `o${T.options.length + 1}`; optIdOf.set(it, id);
-          const title = (o.title != null ? o.title : optTitle(it.t)).trim() || optTitle(it.t);
+          const o = it.o || {}, id = `o${T.options.length + 1}`, title = (o.title != null ? o.title : optTitle(it.t)).trim() || optTitle(it.t);
           const adult = num(o.adult), child = num(o.child);
           T.options.push({
             id, title, date,
@@ -1517,14 +1517,8 @@ function buildTrip() {
         })
       });
       // Места дня для вкладки «Места» — ровно то, что агентство оставило в шаге 8
-      T.days[T.days.length - 1].places = n !== d.from ? [] : plFinal(d).filter(p => p.on && p.shown.trim()).map(p => {
-        const r = { name: p.shown.trim() };
-        // Город из названия дня — без «Как доехать». Но если агентство его переименовало («Палермо» → «Собор Палермо»),
-        // это уже конкретное место: флаг «город» снимаем, и у туриста появится «Как доехать» (14.12)
-        if (p.city && p.shown.trim() === p.name) r.city = true;
-        if (p.optKey && optIdOf.get(p.optKey)) r.opt = optIdOf.get(p.optKey);
-        return r;
-      });
+      // Места дня для вкладки «Места» — ровно то, что агентство оставило в шаге 8 (опций там нет)
+      T.days[T.days.length - 1].places = n !== d.from ? [] : plFinal(d).filter(p => p.on && p.shown.trim()).map(p => ({ name: p.shown.trim() }));
     }
   });
   // Валюта цен опций: чаще всего $ или €, не обязательно местная

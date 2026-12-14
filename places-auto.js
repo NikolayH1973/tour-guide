@@ -33,20 +33,27 @@ const PlacesAuto = (() => {
     else if (i === n - 1) parts = parts.length > 1 ? parts.slice(0, 1) : [];
     return parts.filter(x => x.length >= 2 && x.length <= 40 && !NOT_PLACE.test(x) && !NOT_NAME.test(x));
   }
-  /* day = { title, items: [{ t, optTitle?, optKey? }] } — у опции optTitle (название карточки) и optKey (чем её найти).
-     Ответ: [{ name, city?, optKey? }] — без повторов. */
-  function suggest(day, i, n) {
-    const list = titlePlaces(day.title, i, n).map(name => ({ name, city: true }));
-    (day.items || []).forEach(it => {
-      const isOpt = it.optKey != null;
-      const names = isOpt ? [upFirst(noWhen(shortTitle(it.optTitle || it.t)))].filter(x => x.length > 2 && x.length <= 60) : listNames(it.t);
-      names.forEach(name => {
-        const same = list.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
-        const item = isOpt ? { name, optKey: it.optKey } : { name };
-        if (same >= 0) { if (isOpt) list[same] = item; }   // и в названии дня, и опция → оставляем опцию
-        else list.push(item);
-      });
+  /* Город, где группа живёт в этот день («Париж»), — не место: карта всего города ничего не даёт.
+     Город + другие слова («Музеи Парижа», «Париж трёх мушкетёров») — тема дня, а не место (14.12).
+     Сравниваем по началу слова (первые 5 букв), чтобы ловить падежи: Париж / Парижа / Парижем. */
+  function isCityOrTheme(name, cities) {
+    const low = name.toLowerCase();
+    return cities.some(c => {
+      const cl = String(c || "").toLowerCase().trim(); if (cl.length < 3) return false;
+      if (low === cl) return true;
+      const root = cl.slice(0, Math.min(5, cl.length)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return new RegExp("(^|[\\s«\"(])" + root, "i").test(low);
     });
+  }
+  /* day = { title, items: [{ t }] }; cities — город тура и город отеля этого дня.
+     Ответ: [{ name }] — только места, без повторов. Опции сюда НЕ попадают (14.12): экскурсия — это занятие,
+     а не точка на карте; у опций свои экраны («Программа», «Опции»). */
+  function suggest(day, i, n, cities) {
+    cities = (cities || []).filter(Boolean);
+    const list = [];
+    const add = name => { name = upFirst(name); if (!isCityOrTheme(name, cities) && !list.some(p => p.name.toLowerCase() === name.toLowerCase())) list.push({ name }); };
+    titlePlaces(day.title, i, n).forEach(add);
+    (day.items || []).forEach(it => { if (it.optKey == null) listNames(it.t).forEach(add); });
     return list;
   }
   return { suggest, upFirst, shortTitle };

@@ -1230,19 +1230,13 @@ const mapsQ = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIC
    Нет d.places (старые туры, примеры) — разбираем программу сами. */
 function progPlaces() {
   const today = preview || tripToday(), sfx = (TOUR.city && TOUR.city.mapSuffix) || "", n = TOUR.days.length;
-  const optById = id => TOUR.options.find(o => o.id === id);
   return TOUR.days.map((d, i) => {
-    const raw = Array.isArray(d.places)
-      ? d.places.map(p => ({ name: p.name, city: !!p.city, optKey: p.opt || null }))
-      : PlacesAuto.suggest({ title: d.title, items: d.items.map(it => {
-          const o = it.opt && optById(it.opt);
-          return o ? { t: it.t, optTitle: o.title, optKey: o.id } : { t: it.t };
-        }) }, i, n);
-    const towns = raw.filter(p => p.city), area = towns.length ? towns[towns.length - 1].name : "";
-    const list = raw.map(p => {
-      const opt = p.optKey ? optById(p.optKey) : null;
-      return { name: p.name, city: p.city, opt, q: (p.city ? [p.name, sfx] : [p.name, area, sfx]).filter(Boolean).join(", ") };
-    });
+    const h = hotelOn(d.date) || {}, cities = [TOUR.city && TOUR.city.name, h.city];
+    // Подтверждённые в конструкторе места показываем как есть, но без опций (в старых сохранениях они были)
+    const raw = Array.isArray(d.places) ? d.places.filter(p => !p.opt).map(p => ({ name: p.name }))
+      : PlacesAuto.suggest({ title: d.title, items: d.items.map(it => it.opt ? { t: it.t, optKey: it.opt } : { t: it.t }) }, i, n, cities);
+    const area = h.city && !sfx.toLowerCase().includes(h.city.toLowerCase()) ? h.city : "";   // «Париж» уже есть в «Париж, Франция»
+    const list = raw.map(p => ({ name: p.name, q: [p.name, area, sfx].filter((x, j, arr) => x && arr.indexOf(x) === j).join(", ") }));
     return { d, i, list, past: d.date < today, isToday: d.date === today };
   }).filter(x => x.list.length);
 }
@@ -1265,9 +1259,9 @@ function ppDayHtml({ d, i, list, past, isToday }) {
   const h = hotelOn(d.date), from = [h.name, h.address].filter(Boolean).join(", ");
   return `<article class="card pp-day${past ? " past" : ""}${isToday ? " today" : ""}">
     <span class="eyebrow">${past ? `<span class="pp-were">✅ ${tx("ppWere")}</span> · ` : ""}${tx("dayN", i + 1)} · ${wday(d.date)}, ${fmt(d.date)}${isToday ? " · " + tx("prToday") : ""}</span>
-    ${list.map(p => `<div class="pp-row"><span class="pp-ic" aria-hidden="true">${ppIcon(p)}</span><span class="pp-name">${p.city ? esc(p.name) : p.opt ? `<a href="#program/opt-${esc(p.opt.id)}" data-go="program/opt-${esc(p.opt.id)}">${esc(p.name)}</a> <span class="dob">${tx("dobOpt")}</span>` : esc(p.name)}</span>
+    ${list.map(p => `<div class="pp-row"><span class="pp-ic" aria-hidden="true">${ppIcon(p)}</span><span class="pp-name">${esc(p.name)}</span>
       <span class="pp-acts"><a class="pp-map" href="${mapsQ(p.q)}" target="_blank" rel="noopener">📍 ${tx("onMap")}</a>
-      ${p.city || p.opt ? "" : `<a class="pp-map" href="${transitHref(from, p.q)}" target="_blank" rel="noopener">🚇 ${tx("ppRoute")}</a>`}</span></div>`).join("")}
+      <a class="pp-map" href="${transitHref(from, p.q)}" target="_blank" rel="noopener">🚇 ${tx("ppRoute")}</a></span></div>`).join("")}
   </article>`;
 }
 function placesLite() {
