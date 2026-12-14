@@ -951,10 +951,27 @@ const IS_APPLE = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
 
 // Citymapper: официальная ссылка на маршрут. Обязательна только конечная точка (endcoord),
 // старт — текущее местоположение. Если приложение установлено, откроется оно, иначе сайт.
-function cmLink(ll, name) {
-  return "https://citymapper.com/directions?endcoord=" + encodeURIComponent(ll[0] + "," + ll[1]) +
+function cmLink(ll, name, address) {
+  // Нет координат (отели из конструктора) — ведём по адресу
+  return "https://citymapper.com/directions?" + (ll ? "endcoord=" + encodeURIComponent(ll[0] + "," + ll[1]) : "endaddress=" + encodeURIComponent(address || name)) +
          "&endname=" + encodeURIComponent(name);
 }
+/* Где работает Citymapper (14.12). Только города, которые сам Citymapper называл в своих объявлениях;
+   маленьких городов (Палермо, Катания) там нет — в таких турах приложение не предлагаем, чтобы турист не качал зря.
+   Список сверять раз в год. Названия — по-русски и по-английски, как агентство впишет город отеля. */
+const CM_CITIES = ["лондон london", "манчестер manchester", "париж paris", "лион lyon", "марсель marseille", "тулуза toulouse",
+  "лилль lille", "нант nantes", "страсбург strasbourg", "бордо bordeaux", "рим rome roma", "милан milan milano",
+  "болонья bologna", "флоренция florence firenze", "генуя genoa genova", "неаполь naples napoli", "турин turin torino",
+  "венеция venice venezia", "прага prague praha", "будапешт budapest", "братислава bratislava", "загреб zagreb",
+  "белград belgrade", "варшава warsaw", "краков krakow kraków", "катовице katowice", "бухарест bucharest",
+  "афины athens", "берлин berlin", "мадрид madrid", "нью-йорк new york", "сан-франциско san francisco",
+  "лос-анджелес los angeles", "токио tokyo"].map(s => s.split(" "));
+const cmCity = c => { const s = String(c || "").toLowerCase().trim(); return !!s && CM_CITIES.some(names => names.some(n => s === n || s.startsWith(n + ",") || s.startsWith(n + " "))); };
+const CM_ON = !!TOUR.citymapper || [TOUR.city && TOUR.city.name, ...(TOUR.hotels || []).map(h => h.city)].some(cmCity);
+const CM_APP = { name: "Citymapper", ios: "https://apps.apple.com/app/id469463298", web: "https://citymapper.com",
+  text: "Маршруты на метро, автобусе и пешком с точным временем и пересадками. Есть русский язык. Необязательно — Google Карты тоже умеют." };
+// Приложения в «Полезном»: свои у тура (Лондон) или Citymapper, если город его поддерживает
+const APPS = TOUR.apps.length ? TOUR.apps : CM_ON ? [CM_APP] : [];
 
 function mapsTransit(q) {
   return "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(mapQuery(q)) + "&travelmode=transit";
@@ -1872,7 +1889,7 @@ function renderHelp() {
       </div>
       <p class="hint">${tx("k326")}</p>
       <div class="alt-links">
-        ${h.ll && TOUR.citymapper ? `<a class="maplink" href="${cmLink(h.ll, h.name)}" target="_blank" rel="noopener">${tx("k327")}</a>` : ""}
+        ${(h.ll || h.address) && (TOUR.citymapper || cmCity(h.city)) ? `<a class="maplink" href="${cmLink(h.ll, h.name, [h.name, h.address].filter(Boolean).join(", "))}" target="_blank" rel="noopener">${tx("k327")}</a>` : ""}
         ${IS_APPLE ? `<a class="maplink" href="${applePlace(h.name + ", " + h.address)}" target="_blank" rel="noopener">${tx("k317")}</a>` : ""}
       </div>
     </article>`}
@@ -1971,10 +1988,10 @@ function renderTools() {
       <p class="small muted">${tx("k361", TOUR.lang.accent)}</p>
       <span class="btn">${tx("k362")}</span>
     </a>` : ""}
-    ${TOUR.apps.length ? `<article class="card">
+    ${APPS.length ? `<article class="card">
       <h3>${tx("k363")}</h3>
-      <p class="hint">${tx("k364")}</p>
-      ${TOUR.apps.map(a => `<div class="app-row">
+      <p class="hint">${tx(APPS.length > 1 ? "k364" : "appsOne")}</p>
+      ${APPS.map(a => `<div class="app-row">
         <div><b>${esc(a.name)}</b><p class="small muted">${esc(a.text)}</p></div>
         <a class="btn ghost" href="${IS_APPLE ? a.ios : a.web}" target="_blank" rel="noopener">${IS_APPLE ? " App Store" : tx("k343")}</a>
       </div>`).join("")}
