@@ -1470,7 +1470,9 @@ function buildTrip() {
       // Места дня для вкладки «Места» — ровно то, что агентство оставило в шаге 8
       T.days[T.days.length - 1].places = n !== d.from ? [] : plFinal(d).filter(p => p.on && p.shown.trim()).map(p => {
         const r = { name: p.shown.trim() };
-        if (p.city) r.city = true;
+        // Город из названия дня — без «Как доехать». Но если агентство его переименовало («Палермо» → «Собор Палермо»),
+        // это уже конкретное место: флаг «город» снимаем, и у туриста появится «Как доехать» (14.12)
+        if (p.city && p.shown.trim() === p.name) r.city = true;
         if (p.optKey && optIdOf.get(p.optKey)) r.opt = optIdOf.get(p.optKey);
         return r;
       });
