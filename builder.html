@@ -6,13 +6,15 @@
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="/icon-192.png">
 <title>Конструктор тура</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <style>
 /* Внутренний инструмент: простой и понятный, без украшений */
-:root { --ink:#142033; --muted:#5b6575; --line:#d6dbe3; --bg:#eef1f5; --card:#fff; --accent:#003688; --warn:#9a5b00; --warn-bg:#fff4e0; --err:#b3261e; --err-bg:#fdecea; --ok:#17693a; --opt:#6b3fb5; }
+:root { --ink:#1B1F1E; --muted:#5F6662; --line:#E4E2DC; --bg:#F4F3EF; --card:#fff; --accent:#0F6B5C; --accent-soft:#E6F1EE; --warn:#8A4300; --warn-bg:#FDF1E3; --err:#b3261e; --err-bg:#fdecea; --ok:#17693a; --opt:#6b3fb5; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
-main { max-width: 900px; margin: 0 auto; padding: 24px 16px 80px; }
+body { margin:0; font:16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 80px; }
+h1, h2, h3 { font-family: Manrope, Inter, system-ui, sans-serif; }
 h1 { font-size: 1.6rem; margin: 0 0 4px; }
 h2 { font-size: 1.15rem; margin: 0 0 12px; }
 .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:16px; }
@@ -203,34 +205,150 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 .opt-ed.flash { animation: flash 1.6s ease-out; }
 .act-err { flex-basis: 100%; background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 8px 10px; font-size: .9rem; }
 .sticky { position: sticky; bottom: 0; background: var(--bg); padding: 12px 0; border-top: 1px solid var(--line); }
+/* ===== Два экрана (14.12) ===== */
+body[data-view="home"] .edit-only, body[data-view="edit"] .home-only { display: none !important; }
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 20px; background: #fff; border-bottom: 1px solid var(--line); }
+.tb-left, .tb-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; font-family: Manrope, Inter, sans-serif; font-size: 1.05rem; }
+.brand-ic { width: 34px; height: 34px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; }
+.tb-back { min-height: 40px; padding: 6px 12px; background: var(--bg); border-color: var(--bg); color: var(--ink); }
+.tb-title { min-width: 0; }
+.tb-title b { font-family: Manrope, Inter, sans-serif; font-size: 1.1rem; display: block; line-height: 1.25; }
+.tb-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tb-actions button { min-height: 40px; padding: 6px 14px; }
+.tb-more { position: relative; }
+.tb-more summary { list-style: none; cursor: pointer; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; font-weight: 700; }
+.tb-more summary::-webkit-details-marker { display: none; }
+.tb-menu { position: absolute; right: 0; top: 46px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 4px; min-width: 260px; z-index: 30; }
+.tb-menu button { border: 0; text-align: left; min-height: 40px; }
+.tb-menu button:hover { background: var(--bg); }
+.edit-banner { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: none; border: 0; padding: 0; margin: 2px 0 0; font-size: .82rem; color: var(--muted); }
+.home-h { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin: 8px 0 18px; }
+.home-h h1 { font-size: 2rem; margin: 0 0 4px; letter-spacing: -0.02em; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
+.chips button { min-height: 38px; padding: 6px 14px; border-radius: 999px; background: #fff; color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+.chips button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 600; }
+.tour-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.tcard { background: #fff; border-radius: 18px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 20px rgba(0,0,0,.05); display: flex; flex-direction: column; gap: 8px; border: 2px solid transparent; }
+.tcard.current { border-color: var(--accent); }
+.tcard h3 { margin: 0; font-size: 1.25rem; line-height: 1.25; }
+.tcard p { margin: 0; }
+.tc-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tc-chip { font-size: .75rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--bg); color: var(--muted); }
+.tc-chip.now { background: var(--accent-soft); color: #0B5A4D; } .tc-chip.pub { background: #e8f3ec; color: var(--ok); }
+.tc-chip.draft { background: var(--warn-bg); color: var(--warn); }
+.tc-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.tc-acts button, .tc-acts .btnlink { min-height: 40px; }
+.tc-more { position: relative; }
+.tc-more summary { list-style: none; cursor: pointer; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: var(--bg); font-weight: 700; }
+.tc-more summary::-webkit-details-marker { display: none; }
+.tc-menu { position: absolute; left: 0; top: 46px; z-index: 10; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.12); display: flex; flex-direction: column; gap: 4px; min-width: 200px; }
+.tc-menu button { text-align: left; border: 0; min-height: 40px; }
+.tc-menu button.danger { color: var(--err); background: transparent; }
+.tcard.past { opacity: .8; }
+#tours { display: contents; }
+#tours > p { grid-column: 1 / -1; margin: 0; }
+#actions { position: static; border: 0; padding: 0 0 10px; margin: 0; background: none; }
+.topbar .linkbtn { all: unset; cursor: pointer; color: var(--accent); text-decoration: underline; font-weight: 600; }
+.new-card { background: transparent; box-shadow: none; border: 2px dashed #C9C6BD; }
+.draft-note { background: var(--accent-soft); border-radius: 14px; padding: 12px 16px; margin: 0 0 16px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+#editor { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+#stepnav { flex: 0 0 250px; position: sticky; top: 76px; background: #fff; border-radius: 16px; padding: 14px 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+#stepwrap { flex: 999 1 560px; min-width: 0; }
+#stepwrap .step { display: none; margin-top: 0; }
+#stepwrap .step.on { display: block; }
+#stepwrap .step.collapsed .step-b { display: block; }
+#stepwrap .step-h { cursor: default; pointer-events: none; padding: 18px 20px 10px; }
+#stepwrap .step-h .chev { display: none; }
+#stepwrap .step-t { font-family: Manrope, Inter, sans-serif; font-size: 1.35rem; }
+#stepwrap .step-b { padding: 0 20px 20px; }
+.sn-prog { padding: 0 8px 10px; font-size: .82rem; color: var(--muted); }
+.sn-bar { height: 6px; border-radius: 999px; background: #EEEDE8; margin-top: 6px; } .sn-bar i { display: block; height: 6px; border-radius: 999px; background: var(--accent); }
+.sn-item { all: unset; box-sizing: border-box; display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 8px; border-radius: 10px; cursor: pointer; font-size: .92rem; }
+.sn-item:hover { background: var(--bg); } .sn-item:focus-visible { outline: 2px solid var(--accent); }
+.sn-item.on { background: var(--accent-soft); color: #0B5A4D; font-weight: 600; }
+.sn-item[disabled] { opacity: .45; cursor: default; }
+.sn-ic { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; font-weight: 700; background: var(--bg); color: var(--muted); }
+.sn-item.ok .sn-ic { background: var(--accent-soft); color: var(--accent); }
+.sn-item.warn .sn-ic { background: var(--warn-bg); color: var(--warn); }
+.sn-item.on .sn-ic { background: var(--accent); color: #fff; }
+.sn-t small { display: block; font-size: .76rem; font-weight: 500; color: var(--muted); line-height: 1.3; }
+.sn-item.warn .sn-t small { color: var(--warn); }
+.step-foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.step-foot button[hidden] { display: none; }
+@media (max-width: 860px) {
+  .topbar { position: static; }
+  #stepnav { flex-basis: 100%; position: static; display: flex; gap: 6px; overflow-x: auto; padding: 8px; }
+  .sn-prog { display: none; } .sn-item { width: auto; flex: none; } .sn-t small { display: none; }
+}
 </style>
 </head>
 <body>
-<main>
-  <h1>Конструктор тура</h1>
-  <p class="muted">Вставьте текст программы и пройдите шаги сверху вниз: <span class="ok-t">✓</span> — готово, <span class="warn-t">⚠</span> — нужно проверить. Черновик сохраняется в этом браузере сам; в базу — кнопкой «Сохранить в базу».</p>
-  <div class="row top-actions">
-    <button type="button" class="ghost" id="example">Пример тура</button>
-    <button type="button" class="ghost" id="reset">Начать новый тур</button>
+<script>document.body.dataset.view = location.hash === "#edit" ? "edit" : "home";   // сразу нужный экран, без мелькания</script>
+<!-- Два экрана (14.12): «Мои туры» (#home) и редактор тура (#edit). Экран — в адресе (#home / #edit),
+     поэтому кнопка «Назад» браузера и перезагрузка возвращают туда же. -->
+<header class="topbar">
+  <div class="tb-left">
+    <button type="button" class="ghost tb-back edit-only" id="go-home">← Мои туры</button>
+    <div class="brand home-only"><span class="brand-ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M6 3v18" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M7 4c3-1.5 5.5 1.5 10 0v8c-4.5 1.5-7-1.5-10 0z" fill="#fff"/></svg></span><b>Карманный гид</b><span class="muted"> · Конструктор</span></div>
+    <div class="tb-title edit-only"><b id="tb-name">Новый тур</b><div class="edit-banner" id="edit-banner" hidden></div></div>
   </div>
-
-  <!-- Мои туры в базе. У полей входа НЕТ id: автосохранение собирает поля с id,
-       и пароль не должен попасть в черновик. -->
-  <section class="card" id="cloud">
-    <div class="cloud-h"><h2>☁️ Мои туры</h2><span class="muted" id="acct"></span></div>
-    <form id="login" hidden autocomplete="on">
-      <p class="muted">Войдите, чтобы сохранять туры в базу и открывать их с любого компьютера.</p>
-      <div class="grid">
-        <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
-        <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
-      </div>
-      <button type="submit">Войти</button>
-      <p class="cloud-err" hidden></p>
-    </form>
+  <div class="tb-right">
+    <span class="muted home-only" id="acct"></span>
+    <span class="edit-only tb-actions">
+      <button id="preview" class="ghost">Предпросмотр</button>
+      <button id="db-pub" class="ghost" hidden>Опубликовать</button>
+      <button id="db-save" hidden>Сохранить в базу</button>
+      <details class="tb-more"><summary aria-label="Ещё действия">⋯</summary>
+        <div class="tb-menu">
+          <button id="download" class="ghost">Скачать trip.json</button>
+          <button type="button" class="ghost" id="reset">Очистить форму и начать новый тур</button>
+        </div>
+      </details>
+    </span>
+  </div>
+</header>
+<main>
+<section id="home" class="home-only">
+  <div class="home-h">
+    <div><h1>Мои туры</h1><p class="muted">Откройте тур, чтобы править, или начните новый.</p></div>
+    <button type="button" id="new-tour">+ Новый тур</button>
+  </div>
+  <!-- У полей входа НЕТ id: автосохранение собирает поля с id, и пароль не должен попасть в черновик. -->
+  <form id="login" class="card" hidden autocomplete="on">
+    <h2>Вход</h2>
+    <p class="muted">Войдите, чтобы сохранять туры в базу и открывать их с любого компьютера. Без входа можно собрать тур и посмотреть предпросмотр — он сохранится только в этом браузере.</p>
+    <div class="grid">
+      <label>E-mail<input name="email" type="email" autocomplete="username" required></label>
+      <label>Пароль<input name="password" type="password" autocomplete="current-password" required></label>
+    </div>
+    <button type="submit">Войти</button>
+    <p class="cloud-err" hidden></p>
+  </form>
+  <div id="draft-card"></div>
+  <div class="chips" id="tour-filter"></div>
+  <div class="tour-grid">
     <div id="tours" hidden></div>
-  </section>
+    <article class="tcard new-card">
+      <h3>Новый тур</h3>
+      <p class="muted">Вставьте программу со Штурмана, из Word или WhatsApp — конструктор сам разложит её по дням.</p>
+      <div class="tc-acts">
+        <button type="button" data-new="paste">Вставить программу</button>
+        <button type="button" class="ghost" data-new="manual">Заполнить вручную</button>
+        <button type="button" class="ghost" id="example">Пример тура</button>
+      </div>
+    </article>
+  </div>
+  <div id="guide-tours"></div>
+</section>
 
-  <div class="edit-banner" id="edit-banner" hidden></div>
+<section id="editor" class="edit-only">
+  <nav id="stepnav" aria-label="Шаги"></nav>
+  <div id="stepwrap">
+  <div class="sticky row" id="actions" hidden>
+    <div id="act-err" class="act-err" role="alert" hidden></div>
+    <div id="db-st" class="muted db-st" hidden></div>
+  </div>
   <section class="card step" id="step-text">
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">1</span><span class="step-t">Текст программы</span><span class="step-s" id="st-text"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
@@ -354,14 +472,9 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
     </div>
   </section>
 
-  <div class="sticky row" id="actions" hidden>
-    <div id="act-err" class="act-err" role="alert" hidden></div>
-    <button id="db-save" hidden>Сохранить в базу</button>
-    <button id="db-pub" class="ghost" hidden>Опубликовать</button>
-    <button id="preview" class="ghost">Предпросмотр</button>
-    <button id="download" class="ghost">Скачать trip.json</button>
-    <div id="db-st" class="muted db-st" hidden></div>
+  <div class="step-foot"><button type="button" class="ghost" id="step-prev"></button><button type="button" id="step-next"></button></div>
   </div>
+</section>
 </main>
 
 <script src="sb.js"></script>
@@ -710,6 +823,7 @@ $("f-child-age").addEventListener("change", renderOpts);
 // «цена? ›» у пункта в шаге 6 → карточка этой опции в шаге 7, курсор в поле цены
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-goopt]"); if (!b) return;
+  goStep("step-opts");
   const st = $("step-opts");
   if (st.classList.contains("collapsed")) { st.classList.remove("collapsed"); st.querySelector(".step-h").setAttribute("aria-expanded", "true"); }
   const card = document.querySelector(`.opt-ed[data-oi="${b.dataset.goopt}"]`); if (!card) return;
@@ -1593,6 +1707,7 @@ function setStatus(id, kind, text) {
   const el = $("st-" + id), st = $("step-" + id);
   el.className = "step-s " + kind; el.textContent = (kind === "ok" ? "✓ " : kind === "warn" ? "⚠ " : "") + text;
   st.classList.remove("ok", "warn"); if (kind !== "later") st.classList.add(kind);
+  queueNav();
 }
 function updateStatus() {
   if (!parsed || !parsed.days.length) { setStatus("text", "warn", "вставьте программу"); return; }
@@ -1867,6 +1982,7 @@ async function togglePublish() {
 // --- Открыть: кладём «исходник» тура в автосохранение и перезагружаем страницу.
 //     Дальше работает обычное восстановление — то же, что после перезагрузки. ---
 async function openTour(id) {
+  if (CURRENT && CURRENT.id === id) { setView("edit"); return; }
   if (DIRTY && !confirm("В текущем туре есть несохранённые изменения. Открыть другой тур без сохранения?")) return;
   if (!DIRTY && !CURRENT && parsed && parsed.days.length && !confirm("Текущий тур не сохранён в базе. Открыть другой тур? Текущий пропадёт из формы.")) return;
   try {
@@ -1875,7 +1991,8 @@ async function openTour(id) {
     const json = JSON.stringify(t.builder);
     localStorage.setItem(SAVE_KEY, json);
     localStorage.setItem(CUR_KEY, JSON.stringify({ id: t.id, slug: t.slug, status: t.status, title: t.title || "", savedJson: json, savedAt: t.updated_at }));
-    location.reload();
+    localStorage.setItem(STEP_KEY, "step-days");
+    location.hash = "edit"; location.reload();
   } catch (e) { alertBox(e.message); }
 }
 // --- Дублировать: новый выезд той же программы. Даты, рейсы и отели потом правите. ---
@@ -1909,38 +2026,59 @@ function renderCloud() {
   renderDbBar();
   if (SESSION) loadTours();
 }
+let TOURS = [], TFILTER = "all";
+// Фаза тура: идёт сейчас (опубликован и сегодня между началом и концом), прошёл, опубликован, черновик
+function tourPhase(t) {
+  const today = new Date().toISOString().slice(0, 10);
+  if (t.end && t.end < today) return "past";
+  if (t.status === "published" && t.start && t.start <= today) return "now";
+  return t.status === "published" ? "pub" : "draft";
+}
+const PHASE_RU = { now: "● Идёт сейчас", pub: "Опубликован", draft: "Черновик", past: "Прошёл" };
+function renderTourCards() {
+  const cnt = k => TOURS.filter(t => tourPhase(t) === k).length;
+  const F = [["all", "Все", TOURS.length], ["now", "Идут сейчас", cnt("now")], ["pub", "Опубликованы", cnt("pub")], ["draft", "Черновики", cnt("draft")], ["past", "Прошедшие", cnt("past")]];
+  $("tour-filter").innerHTML = TOURS.length > 1 ? F.filter(([k, , n]) => k === "all" || n).map(([k, l, n]) => `<button type="button" data-tfilter="${k}" aria-pressed="${TFILTER === k}">${l} · ${n}</button>`).join("") : "";
+  const order = { now: 0, draft: 1, pub: 2, past: 3 };
+  const list = TOURS.filter(t => TFILTER === "all" || tourPhase(t) === TFILTER).sort((a, b) => order[tourPhase(a)] - order[tourPhase(b)]);
+  $("tours").innerHTML = list.length ? list.map(t => { const ph = tourPhase(t), cur = CURRENT && CURRENT.id === t.id;
+    return `<article class="tcard${cur ? " current" : ""}${ph === "past" ? " past" : ""}" data-id="${t.id}">
+      <div class="tc-top"><span class="tc-chip ${ph}">${PHASE_RU[ph]}</span>${cur ? `<span class="cur-tag">открыт в редакторе</span>` : ""}</div>
+      <h3>${esc(t.title || "Без названия")}</h3>
+      <p class="muted">${t.start ? fmtDate(t.start) : "даты не указаны"}${t.end ? " – " + fmtDate(t.end) : ""}</p>
+      <div class="tc-acts">
+        <button type="button" data-open-tour="${t.id}">${cur ? "Продолжить" : "Открыть"}</button>
+        <a class="btnlink" href="guide.html?tour=${t.id}">Список гида</a>
+        <details class="tc-more"><summary aria-label="Ещё: дублировать, гиды, удалить">⋯</summary><div class="tc-menu">
+          <button type="button" class="ghost" data-dup-tour="${t.id}">${ph === "past" ? "Дублировать на новые даты" : "Дублировать"}</button>
+          <button type="button" class="ghost" data-guides-tour="${t.id}">Гиды выезда</button>
+          <button type="button" class="danger" data-del-tour="${t.id}" data-title="${esc(t.title || "")}" data-status="${t.status}">Удалить</button>
+        </div></details>
+      </div>
+      <div class="guides-box" id="guides-${t.id}" hidden></div>
+    </article>`; }).join("")
+    : `<p class="muted">${TOURS.length ? "Нет туров под этот фильтр." : "В базе пока нет туров. Начните новый — карточка ниже."}</p>`;
+}
 async function loadTours() {
   if (!SESSION) return;
   try {
     const all = await db("tours?select=id,slug,status,owner,updated_at,title:data->>title,start:data->>start,end:data->>end&order=updated_at.desc", { headers: { Prefer: "" } });
     // База отдаёт и туры, где я назначен гидом (не мой тур) — их здесь не правим, только список гида
     const me = myId(), list = all.filter(t => t.owner === me), asGuide = all.filter(t => t.owner !== me);
-    $("tours").innerHTML = (list.length ? list.map(t => `
-      <div class="tour-row${CURRENT && CURRENT.id === t.id ? " current" : ""}" data-id="${t.id}">
-        <span class="tour-t">${esc(t.title || "Без названия")}${CURRENT && CURRENT.id === t.id ? `<span class="cur-tag">редактируете</span>` : ""}<small>${t.start ? fmtDate(t.start) : ""}${t.end ? " – " + fmtDate(t.end) : ""}</small></span>
-        <span class="st-chip ${t.status}">${STATUS_RU[t.status] || t.status}</span>
-        <button type="button" class="ghost" data-open-tour="${t.id}">Открыть</button>
-        <button type="button" class="ghost" data-dup-tour="${t.id}">Дублировать</button>
-        <a class="btnlink" href="guide.html?tour=${t.id}">Список гида</a>
-        <button type="button" class="ghost" data-guides-tour="${t.id}">Гиды</button>
-        <button type="button" class="danger" data-del-tour="${t.id}" data-title="${esc(t.title || "")}" data-status="${t.status}" aria-label="Удалить">🗑</button>
-        <div class="guides-box" id="guides-${t.id}" hidden></div>
-      </div>`).join("")
-      : `<p class="muted">В базе пока нет туров. Заполните тур и нажмите внизу «Сохранить в базу».</p>`)
-      + (asGuide.length ? `<p class="muted" style="margin:14px 0 4px">Я гид на выездах:</p>` + asGuide.map(t => `
-      <div class="tour-row"><span class="tour-t">${esc(t.title || "Без названия")}<small>${t.start ? fmtDate(t.start) : ""}${t.end ? " – " + fmtDate(t.end) : ""}</small></span>
-        <a class="btnlink" href="guide.html?tour=${t.id}">Список гида</a></div>`).join("") : "");
+    TOURS = list; renderTourCards();
+    $("guide-tours").innerHTML = asGuide.length ? `<h2 style="margin:18px 0 10px">Я гид на выездах</h2><div class="tour-grid">` + asGuide.map(t => `
+      <article class="tcard"><h3>${esc(t.title || "Без названия")}</h3><p class="muted">${t.start ? fmtDate(t.start) : ""}${t.end ? " – " + fmtDate(t.end) : ""}</p>
+        <div class="tc-acts"><a class="btnlink" href="guide.html?tour=${t.id}">Список гида</a></div></article>`).join("") + `</div>` : "";
   } catch (e) { $("tours").innerHTML = `<p class="cloud-err">${esc(e.message)}</p>`; }
 }
 function renderEditBanner() {
   const el = $("edit-banner"); if (!el) return;
   const title = val("f-title") || (CURRENT && CURRENT.title) || "";
-  if (!CURRENT && !title) { el.hidden = true; return; }
+  $("tb-name").textContent = title || "Новый тур";
   el.hidden = false;
-  el.innerHTML = `<span>Сейчас редактируете:</span> <b>«${esc(title || "Без названия")}»</b>`
-    + (!CURRENT ? `<span class="st draft">новый, ещё не в базе</span>`
-      : `<span class="st ${CURRENT.status === "published" ? "pub" : "draft"}">${STATUS_RU[CURRENT.status]}</span>`)
-    + (DIRTY && CURRENT ? `<span class="st dirty">есть несохранённые изменения</span>` : "");
+  el.innerHTML = !CURRENT ? `<span class="st draft">${SESSION ? "новый, ещё не в базе" : "черновик в этом браузере"}</span>`
+      : `<span class="st ${CURRENT.status === "published" ? "pub" : "draft"}">${CURRENT.status === "published" ? "опубликован — туристы видят" : "черновик — туристы пока не видят"}</span>`
+        + (DIRTY ? `<span class="st dirty">есть несохранённые изменения</span>` : "");
 }
 function renderDbBar() {
   renderEditBanner();
@@ -2017,6 +2155,80 @@ document.addEventListener("submit", async e => {
 });
 $("db-save").addEventListener("click", saveToDb);
 $("db-pub").addEventListener("click", togglePublish);
+
+/* =========================================================
+   ДВА ЭКРАНА И ШАГИ СБОКУ (14.12)
+   Экран — в адресе: #home («Мои туры») или #edit (редактор). Шаги не удаляли и не переписывали:
+   все 9 разделов остались в странице, видно только выбранный, остальные спрятаны (вся логика прежняя).
+   ========================================================= */
+const STEP_KEY = "builderStep";
+let ACTIVE_STEP = localStorage.getItem(STEP_KEY) || "step-text";
+const stepsAll = () => [...document.querySelectorAll("#stepwrap .step")];
+function setView(v) {
+  document.body.dataset.view = v;
+  if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+  window.scrollTo(0, 0);
+  if (v === "edit") { goStep(ACTIVE_STEP, true); } else { renderHome(); }
+}
+function goStep(id, keepScroll) {
+  const s = $(id);
+  if (!s || s.hidden) id = "step-text";
+  ACTIVE_STEP = id; try { localStorage.setItem(STEP_KEY, id); } catch {}
+  stepsAll().forEach(x => x.classList.toggle("on", x.id === id));
+  renderStepNav();
+  if (!keepScroll) window.scrollTo(0, 0);
+  requestAnimationFrame(growAll);
+}
+let navQueued = false;
+function queueNav() { if (navQueued) return; navQueued = true; requestAnimationFrame(() => { navQueued = false; renderStepNav(); }); }
+function renderStepNav() {
+  const all = stepsAll(), avail = all.filter(s => !s.hidden);
+  const info = s => { const st = $("st-" + s.id.slice(5)) || {}; const kind = /\bok\b/.test(st.className) ? "ok" : /\bwarn\b/.test(st.className) ? "warn" : "later";
+    return { kind, text: String(st.textContent || "").replace(/^[✓⚠]\s*/, ""), title: s.querySelector(".step-t").textContent, n: s.querySelector(".step-n").textContent }; };
+  const done = avail.filter(s => info(s).kind !== "warn").length;
+  $("stepnav").innerHTML = `<div class="sn-prog">Готово ${done} из ${all.length}<div class="sn-bar"><i style="width:${Math.round(done / all.length * 100)}%"></i></div></div>`
+    + all.map(s => { const x = info(s), on = s.id === ACTIVE_STEP;
+      return `<button type="button" class="sn-item ${x.kind}${on ? " on" : ""}" data-go-step="${s.id}" ${s.hidden ? "disabled" : ""} ${on ? 'aria-current="step"' : ""}>
+        <span class="sn-ic">${on ? x.n : x.kind === "ok" ? "✓" : x.kind === "warn" ? "!" : x.n}</span>
+        <span class="sn-t">${esc(x.title)}${s.hidden ? "<small>после шага 1</small>" : x.kind !== "ok" && x.text ? `<small>${esc(x.text)}</small>` : ""}</span></button>`; }).join("");
+  // Кнопки «Назад / Далее» внизу шага
+  const i = avail.findIndex(s => s.id === ACTIVE_STEP), prev = avail[i - 1], next = avail[i + 1];
+  const t = s => s.querySelector(".step-t").textContent;
+  $("step-prev").hidden = !prev; if (prev) { $("step-prev").textContent = "← " + t(prev); $("step-prev").dataset.goStep = prev.id; }
+  $("step-next").textContent = next ? `Далее: ${t(next)} →` : "Посмотреть, как увидит турист →";
+  if (next) $("step-next").dataset.goStep = next.id; else delete $("step-next").dataset.goStep;
+}
+document.addEventListener("click", e => {
+  const g = e.target.closest("[data-go-step]");
+  if (g && !g.disabled) { goStep(g.dataset.goStep); return; }
+  if (e.target.closest("#step-next")) { $("preview").click(); return; }
+  if (e.target.closest("#go-home")) { setView("home"); return; }
+  const nt = e.target.closest("[data-new], #new-tour");
+  if (nt) newTour(nt.dataset.new || "paste");
+  if (e.target.closest("[data-continue]")) setView("edit");
+  const chip = e.target.closest("[data-tfilter]"); if (chip) { TFILTER = chip.dataset.tfilter; renderTourCards(); }
+  // меню «⋯» закрываем после выбора пункта и по щелчку мимо
+  document.querySelectorAll("details.tb-more[open], details.tc-more[open]").forEach(d => { if (!d.contains(e.target) || e.target.closest(".tb-menu, .tc-menu")) d.open = false; });
+});
+window.addEventListener("hashchange", () => setView(location.hash === "#edit" ? "edit" : "home"));
+// Новый тур: текущий черновик убираем (с вопросом, если он не сохранён), открываем шаг 1
+function newTour(mode) {
+  const unsaved = DIRTY || (!CURRENT && parsed && parsed.days.length);
+  if (unsaved && !confirm("В форме есть тур, не сохранённый в базе. Начать новый? Несохранённое пропадёт.")) return;
+  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(CUR_KEY); localStorage.setItem(STEP_KEY, "step-text"); } catch {}
+  try { sessionStorage.setItem("newMode", mode); } catch {}
+  location.hash = "edit"; location.reload();
+}
+// «Пример тура» работает в редакторе: после заполнения — сразу туда, шаг 1 с результатом разбора
+$("example").addEventListener("click", () => setTimeout(() => { if (parsed && parsed.days.length) { setView("edit"); goStep("step-text"); } }, 0));
+// Экран «Мои туры»: черновик этого браузера (не в базе), фильтры, карточки
+function renderHome() {
+  const title = val("f-title") || (CURRENT && CURRENT.title) || "";
+  const hasDraft = parsed && parsed.days.length;
+  $("draft-card").innerHTML = hasDraft && (!CURRENT || !SESSION)
+    ? `<div class="draft-note"><span>${CURRENT ? "Открыт в редакторе" : "Черновик в этом браузере, не сохранён в базе"}: <b>«${esc(title || "Без названия")}»</b></span><button type="button" data-continue>Продолжить</button></div>` : "";
+  if (SESSION) loadTours();
+}
 renderCloud();
 
 // Список часовых поясов: строим, когда все функции уже объявлены; при смене даты — заново (летнее/зимнее время)
@@ -2025,7 +2237,11 @@ $("f-start").addEventListener("change", fillTzList);
 renderLegs("out"); renderLegs("back");
 
 // Основа нового тура — чистый шаблон base.json: интерфейс, чек-лист, настройки «дома». Ни одного города.
-fetch("base.json").then(r => r.json()).then(T => { BASE = T; restore(); markDirty(JSON.stringify(builderState())); renderDbBar(); })
+fetch("base.json").then(r => r.json()).then(T => { BASE = T; restore(); markDirty(JSON.stringify(builderState())); renderDbBar();
+    setView(location.hash === "#edit" ? "edit" : "home");
+    // «Новый тур → Заполнить вручную»: сразу к полю «Дней в туре»
+    let m = ""; try { m = sessionStorage.getItem("newMode") || ""; sessionStorage.removeItem("newMode"); } catch {}
+    if (m === "manual" && $("man-n")) $("man-n").focus(); else if (m === "paste") $("src").focus(); })
   .catch(() => alertBox("Не удалось загрузить base.json — откройте конструктор с того же сайта, что и приложение."));
 </script>
 </body>
