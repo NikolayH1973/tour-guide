@@ -183,6 +183,12 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 .opt-ed { border: 1px solid var(--line); border-left: 4px solid var(--opt); border-radius: 10px; padding: 10px 12px; margin-top: 10px; background: #fff; }
 .opt-ed-h { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
 .opt-price { all: unset; flex: none; cursor: pointer; font-size: .8rem; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #efe7fb; color: var(--opt); white-space: nowrap; }
+.opt-tog { all: unset; flex: none; cursor: pointer; font-size: .78rem; font-weight: 600; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+  color: var(--muted); border: 1px dashed var(--line); }
+.opt-tog:hover, .opt-tog:focus-visible { color: var(--opt); border-color: var(--opt); }
+.opt-tog.on { color: #fff; background: var(--opt); border: 1px solid var(--opt); }
+.opt-next { font-size: .82rem; color: var(--muted); margin: 4px 0 0 22px; }
+.opt-next .linkbtn { all: unset; cursor: pointer; color: var(--opt); font-weight: 600; text-decoration: underline; }
 .opt-price.none { background: var(--warn-bg); color: var(--warn); }
 .opt-price:focus-visible { outline: 2px solid var(--accent); }
 @keyframes flash { from { box-shadow: 0 0 0 4px rgba(107,63,181,.45); } to { box-shadow: 0 0 0 0 rgba(107,63,181,0); } }
@@ -299,7 +305,7 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
   <section class="card step" id="step-days" hidden>
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">6</span><span class="step-t">Программа по дням</span><span class="step-s" id="st-days"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
-      <p class="muted legend">Нажмите на день, чтобы раскрыть. Пункты: ⠿ — перетащить, 🪙 — сделать опцией за доплату (<span class="opt">фиолетовая полоска</span>), ✕ — удалить. Сбор можно оставить пустым — туристы увидят «время и место сообщит гид».</p>
+      <p class="muted legend">Нажмите на день, чтобы раскрыть. Пункты: ⠿ — перетащить, <b>«+ за доплату»</b> — экскурсия, на которую туристы записываются за доплату (<span class="opt">фиолетовая полоска</span>), ✕ — удалить. Сбор можно оставить пустым — туристы увидят «время и место сообщит гид».</p>
       <div id="days"></div>
     </div>
   </section>
@@ -307,7 +313,7 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
   <section class="card step" id="step-opts" hidden>
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">7</span><span class="step-t">Опции за доплату</span><span class="step-s" id="st-opts"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
-      <p class="muted">Здесь — все пункты, отмеченные 🪙 в программе по дням. Туристы увидят карточку опции: название, цена, описание, фото и место на карте, кнопка записи у гида.</p>
+      <p class="muted">Здесь — все пункты, отмеченные «за доплату» в программе по дням. Туристы увидят карточку опции: название, цена, описание, фото и место на карте, кнопка записи у гида.</p>
       <div class="grid">
         <label>Цены опций в<select id="f-opt-cur">
           <option value="$">$ — доллары</option><option value="€">€ — евро</option><option value="local">местная валюта</option><option value="₪">₪ — шекели</option>
@@ -509,9 +515,10 @@ function renderDays() {
           ${it.opt ? `<button type="button" class="opt-price${optPriceShort(it) ? "" : " none"}" data-goopt="${i}:${k}" id="optchip-${i}-${k}" title="Цена и описание — в шаге «Опции за доплату»">${esc(optPriceShort(it) || "цена?")} ›</button>` : ""}
           ${it.opt ? "" : `<button type="button" class="ico${it.info != null ? " on" : ""}" data-info="${k}" title="${it.info != null ? "Убрать «Подробнее»" : "Добавить «Подробнее» — текст, который откроется по нажатию"}" aria-pressed="${it.info != null}">¶</button>`}
           <button type="button" class="ico${it.time != null ? " on" : ""}" data-time="${k}" title="${it.time != null ? "Убрать время" : "Добавить время"}" aria-pressed="${it.time != null}">🕓</button>
-          <button type="button" class="ico${it.opt ? " on" : ""}" data-opt="${k}" title="${it.opt ? "Убрать из опций" : "Сделать опцией за доплату"}" aria-pressed="${!!it.opt}">🪙</button>
+          <button type="button" class="opt-tog${it.opt ? " on" : ""}" data-opt="${k}" title="${it.opt ? "Сделать обычным пунктом (описание опции сохранится)" : "Туристы смогут записаться на этот пункт за доплату"}" aria-pressed="${!!it.opt}">${it.opt ? "✓ за доплату" : "+ за доплату"}</button>
           <button type="button" class="ico" data-del-it="${k}" title="Удалить пункт" aria-label="Удалить пункт">✕</button>
           </div>
+          ${it.opt ? `<div class="opt-next" id="optnext-${i}-${k}">${optNextHtml(i, k, it)}</div>` : ""}
           ${!it.opt && it.info != null ? `<textarea class="grow it-info" rows="2" data-iinfo="${k}" placeholder="Подробнее: что посмотрим, сколько идти, что взять… (откроется у туриста по нажатию)">${esc(it.info)}</textarea>` : ""}
         </div>`).join("")}
       </div>
@@ -532,8 +539,8 @@ function renderDays() {
 /* =========================================================
    ОПЦИИ ЗА ДОПЛАТУ: описание и цена каждой опции.
    Данные лежат прямо в пункте дня (it.o = { title, adult, child, hook, text, includes, q }):
-   перетащили пункт или день — описание едет вместе с ним; сняли 🪙 — опция исчезает,
-   а описание остаётся в пункте и вернётся, если 🪙 включить снова.
+   перетащили пункт или день — описание едет вместе с ним; сняли «за доплату» — опция исчезает,
+   а описание остаётся в пункте и вернётся, если «за доплату» включить снова.
    ========================================================= */
 // «Шоу водяных кукол (за дополнительную плату).» → «Шоу водяных кукол»
 const optTitle = t => t.replace(/\s*\((?:за\s+)?(?:дополнительную\s+плату|доплату)[^)]*\)/i, "").replace(/[.\s]+$/, "").trim();
@@ -613,7 +620,7 @@ function placesCount() { return parsed ? parsed.days.reduce((s, d) => s + plFina
 function renderOpts() {
   const list = optList(), cur = optCurSymbol();
   $("opts").innerHTML = !list.length
-    ? `<p class="muted">Опций пока нет. Откройте день в шаге 6 «Программа по дням» и нажмите <b>«+ опция за доплату»</b> (или отметьте готовый пункт монеткой 🪙) — опция появится здесь, и тут вы впишете цену и описание.</p>`
+    ? `<p class="muted">Опций пока нет. Откройте день в шаге 6 «Программа по дням» и нажмите <b>«+ опция за доплату»</b> (или нажмите «+ за доплату» у готового пункта) — опция появится здесь, и тут вы впишете цену и описание.</p>`
     : list.map(({ d, di, it, k }) => {
         const o = it.o || {}, date = dayDate(d);
         return `<div class="opt-ed" data-oi="${di}:${k}">
@@ -635,6 +642,12 @@ function renderOpts() {
 }
 const optCurSymbol = () => val("f-opt-cur") === "local" ? (val("f-cur") || "местн.") : (val("f-opt-cur") || "$");
 // Короткая цена для строки в «Программе по дням»: «$15 / $10» или «$45»
+// Под пунктом-опцией в шаге 6: что делать дальше. Нет цены — предупреждаем, есть — куда идти за описанием
+function optNextHtml(i, k, it) {
+  return optPriceShort(it)
+    ? `Опция за доплату — туристы увидят цену и смогут записаться у гида. Описание и фото — <button type="button" class="linkbtn" data-goopt="${i}:${k}">в шаге 7 ›</button>`
+    : `⚠ Укажите цену: <button type="button" class="linkbtn" data-goopt="${i}:${k}">шаг 7 «Опции за доплату» ›</button> — без неё туристы увидят «цену уточнит гид»`;
+}
 function optPriceShort(it) {
   const o = it.o || {}, s = optCurSymbol(), has = v => v !== "" && v != null;
   if (!has(o.adult)) return "";
@@ -655,6 +668,7 @@ document.addEventListener("input", e => {
   // цену видно и в шаге 6 — обновляем там на лету
   const chip = $(`optchip-${di}-${k}`);
   if (chip) { chip.textContent = (optPriceShort(it) || "цена?") + " ›"; chip.classList.toggle("none", !optPriceShort(it)); }
+  const nx = $(`optnext-${di}-${k}`); if (nx) nx.innerHTML = optNextHtml(di, k, it);
 });
 $("f-opt-cur").addEventListener("change", () => { renderOpts(); renderDays(); });
 $("f-child-age").addEventListener("change", renderOpts);
@@ -722,7 +736,7 @@ document.addEventListener("click", e => {
   else if (op) { const it = d.items[+op.dataset.opt]; it.opt = !it.opt; }
   else if (del) d.items.splice(+del.dataset.delIt, 1);
   else if (add) d.items.push({ t: "", opt: false });
-  else if (addO) d.items.push({ t: "", opt: true, o: {} });   // опция сразу помечена 🪙 — появится в шаге 7
+  else if (addO) d.items.push({ t: "", opt: true, o: {} });   // опция сразу помечена «за доплату» — появится в шаге 7
   else return;
   renderDays(); saveSoon();
   if (add || addO) { const inputs = document.querySelectorAll(".day-open [data-it]"); inputs[inputs.length - 1].focus(); }
