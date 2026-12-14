@@ -804,7 +804,6 @@ function renderToday() {
       <div class="day-head"><span class="eyebrow">${tx("k91", idx + 1, TOUR.days.length, wday(d.date), fmt(d.date))}</span><h2>${esc(d.title)}</h2>${d.lead ? `<p class="day-lead">${esc(d.lead)}</p>` : ""}${wxLine(d.date)}</div>
       ${FL_TEST !== null ? `<p class="pill todo">${tx("k75", legsOf(TOUR.flights.out)[0].no, FL_TEST || tx("k74"))}</p>` : ""}
       ${idx === 0 ? `<article class="card airport-card"><h3>${tx("rtAirport")}</h3>${airportHtml()}${airportTip()}</article>${flightRouteHtml("out", true)}` : ""}
-      ${idx === TOUR.days.length - 1 ? flightRouteHtml("back", true) : ""}
       ${meetCard}
       ${myOptReminder(today)}
       <article class="card">
@@ -812,6 +811,7 @@ function renderToday() {
         ${dayItems(d)}
         ${d.tip ? `<p class="tip">${esc(d.tip)}</p>` : ""}
       </article>
+      ${idx === TOUR.days.length - 1 ? flightRouteHtml("back", true) : ""}${/* последний день: сначала план дня, потом рейс домой — как по времени (14.12) */ ""}
       ${next ? `<button type="button" class="card next-card" data-pv="${next.date}"><span class="eyebrow">${today === real ? tx("k85") : tx("k83")} · ${fmt(next.date)} →</span><h3>${esc(next.title)}</h3>
         <p class="muted small">${tx("k88", next.meeting.time ? esc(next.meeting.time) : esc(waText(next.meeting).replace(tx("k86"), tx("k87"))))}</p></button>` : ""}
       <a class="btn ghost" href="#help">${tx("k92")}</a>
