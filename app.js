@@ -1224,22 +1224,33 @@ const mapsQ = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIC
 const NOT_PLACE = /(вылет|прил[её]т|перел[её]т|трансфер|размещени|заселени|завтрак|ужин в отел|свободн|отдых в отел|возвращени|ночь в |ночлег|встреча с гид|^сбор|переезд|выезд|регистраци|^обед|^ужин|^желающ|^по желанию|^кто захочет)/i;
 const GENERIC = /^(обзорная экскурсия|пешеходная экскурсия|экскурсия|прогулка|поездка|посещение|осмотр|знакомство)(?=[\s:]|$)/i;
 const upFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
+// Строгий фильтр (14.12): место — короткое название, а не фраза из рассказа.
+// Лучше показать меньше, но правильно: длинное или «Сегодня нас ждёт…» — не место.
+const NOT_NAME = /^(сегодня|знакомство|нас ждёт|нас ждет|вас ждёт|вас ждет|мы |вы |день |утро|вечер|после|в этот день|этот день)/i;
+const okName = s => s.length > 2 && s.length <= 50 && !NOT_NAME.test(s) && !NOT_PLACE.test(s);
+const shortTitle = s => String(s || "").split(/\s[—–-]\s/)[0].trim();   // «Секреты древности Сегеста — …» → до тире
 function placeNames(t) {
   let s = String(t || "").split(/\.\s|\.$/)[0].trim();
   s = s.replace(/^(утром|днём|днем|вечером|после обеда|затем|далее|по желанию)[,:]?\s+/i, "");
   if (!s || NOT_PLACE.test(s)) return [];
   const [head, tail] = [s.split(":")[0].trim(), s.split(":").slice(1).join(":").trim()];
-  if (tail && GENERIC.test(head)) return tail.split(/,|\sи\s/).map(x => x.trim()).filter(x => x.length > 2 && !NOT_PLACE.test(x)).slice(0, 4).map(upFirst);
-  return head.length > 2 ? [upFirst(head)] : [];
+  if (tail && GENERIC.test(head)) return tail.split(/,|\sи\s/).map(x => x.trim()).filter(okName).slice(0, 4).map(upFirst);
+  const h = shortTitle(head);
+  return okName(h) ? [upFirst(h)] : [];
 }
 function progPlaces() {
   const today = preview || tripToday(), sfx = (TOUR.city && TOUR.city.mapSuffix) || "";
   return TOUR.days.map((d, i) => {
-    const area = String(d.title || "").split(/[–—-]/).pop().trim();   // «Катания – Таормина» → Таормина
+    const area = String(d.title || "").split(/\s[–—-]\s/).pop().trim();   // только тире с пробелами: «Тель-Авив» не режем   // «Катания – Таормина» → Таормина
     const list = d.items.flatMap(it => {
       const opt = it.opt && TOUR.options.find(o => o.id === it.opt);
-      return placeNames(opt ? opt.title : it.t).map(name => ({ name, opt, q: [name, area, sfx].filter(Boolean).join(", ") }));
+      const names = opt ? [upFirst(shortTitle(opt.title))].filter(n => n.length > 2 && n.length <= 60) : placeNames(it.t);
+      return names.map(name => ({ name, opt, q: [name, area, sfx].filter(Boolean).join(", ") }));
     });
+    // В дне не нашлось ни одного места — показываем город дня (из названия дня), это всегда верно
+    const edge = i === 0 || i === TOUR.days.length - 1;   // день вылета и день возвращения — это дорога, не город
+    if (!list.length && !edge && area && area.length <= 30 && !NOT_NAME.test(area) && !NOT_PLACE.test(area))
+      list.push({ name: area, city: true, q: [area, sfx].filter(Boolean).join(", ") });
     return { d, i, list, past: d.date < today, isToday: d.date === today };
   }).filter(x => x.list.length);
 }
@@ -1268,7 +1279,7 @@ function placesLite() {
       <div class="stack" style="gap:8px">${days.map(({ d, i, list, past, isToday }) => `
         <article class="card pp-day${past ? " past" : ""}${isToday ? " today" : ""}">
           <span class="eyebrow">${tx("dayN", i + 1)} · ${wday(d.date)}, ${fmt(d.date)}${isToday ? " · " + tx("prToday") : ""}</span>
-          ${list.map(p => `<div class="pp-row"><span class="pp-name">${p.opt ? `<a href="#program/opt-${esc(p.opt.id)}" data-go="program/opt-${esc(p.opt.id)}">${esc(p.name)}</a> <span class="dob">${tx("dobOpt")}</span>` : esc(p.name)}</span>
+          ${list.map(p => `<div class="pp-row"><span class="pp-name">${p.city ? `${esc(p.name)} <span class="small muted">${tx("ppCity")}</span>` : p.opt ? `<a href="#program/opt-${esc(p.opt.id)}" data-go="program/opt-${esc(p.opt.id)}">${esc(p.name)}</a> <span class="dob">${tx("dobOpt")}</span>` : esc(p.name)}</span>
             <a class="pp-map" href="${mapsQ(p.q)}" target="_blank" rel="noopener">📍 ${tx("onMap")}</a></div>`).join("")}
         </article>`).join("")}</div>
     </section>` : ""}
