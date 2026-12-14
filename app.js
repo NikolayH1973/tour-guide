@@ -1203,7 +1203,7 @@ function shelves() {
    А. «Места программы» — собраны из пунктов дней сами; у каждого «На карте». Агентству ничего делать не нужно. */
 let nearMode = "hotel";
 const NEAR = [["💊", "pharmacy", "nearPharm"], ["🛍", "supermarket", "nearShop"], ["💵", "ATM", "nearAtm"],
-              ["🍵", "cafe", "nearCafe"], ["🍽", "restaurant", "nearFood"], ["💰", "currency exchange", "nearFx"]];
+              ["💱", "currency exchange", "nearFx"], ["🚻", "public toilet", "nearWc"], ["🍽", "restaurant cafe", "nearFood"]];
 const mapsQ = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 // Пункт программы → места. Берём первое предложение и убираем «вечером», «затем»…
 // «Обзорная экскурсия: мавзолей, храм» → два места (мавзолей, храм) — общие слова до двоеточия не место.

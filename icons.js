@@ -13,6 +13,8 @@
     check: '<circle cx="12" cy="12" r="10"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+    exchange: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
+    toilet: '<path d="M7 12h13a1 1 0 0 1 1 1 5 5 0 0 1-5 5h-.6a1 1 0 0 0-.7 1.7l.6.6a1 1 0 0 1-.7 1.7H9a1 1 0 0 1-.7-1.7l.6-.6A1 1 0 0 0 8.2 18 5 5 0 0 1 4 13V4a2 2 0 0 1 2-2h1a1 1 0 0 1 1 1z"/>',
     money: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>',
     camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
     volume: '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
@@ -75,7 +77,7 @@
   // эмодзи → [иконка, цвет-класс]. Цвет-класс нужен там, где цвет несёт смысл (статус рейса, «за доплату»).
   const MAP = {
     "✈": ["plane"], "🛬": ["plane"], "📍": ["pin"], "✅": ["check", "ok"], "🕓": ["clock"], "🕒": ["clock"], "🕰": ["clock"],
-    "📝": ["edit"], "✍": ["edit"], "💵": ["money"], "💰": ["money"], "📷": ["camera"], "🔊": ["volume"], "🐢": ["slow"],
+    "📝": ["edit"], "✍": ["edit"], "💵": ["money"], "💱": ["exchange"], "🚻": ["toilet"], "💰": ["money"], "📷": ["camera"], "🔊": ["volume"], "🐢": ["slow"],
     "🗣": ["speech"], "🤔": ["question"], "📊": ["chart"], "🟣": ["dot", "opt"], "🔴": ["dot", "bad"], "🟢": ["dot", "ok"],
     "🟠": ["dot", "late"], "⚪": ["dot", "none"], "🌙": ["moon"], "📌": ["bookmark"], "💬": ["chat"], "🧪": ["flask"],
     "🚶": ["walk"], "🔄": ["refresh"], "📋": ["clipboard"], "🍴": ["food"], "🗺": ["map"], "📅": ["calendar"], "🚇": ["train"],
