@@ -1245,14 +1245,17 @@ const mapsQ = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIC
 /* Места дня: разбор — в places-auto.js (общий с конструктором).
    Если агентство подтвердило места в конструкторе (шаг «Места»), у дня есть d.places — показываем ровно их.
    Нет d.places (старые туры, примеры) — разбираем программу сами. */
+const BASE_CITY = PlacesAuto.baseCity(TOUR.days);
 function progPlaces() {
   const today = preview || tripToday(), sfx = (TOUR.city && TOUR.city.mapSuffix) || "", n = TOUR.days.length;
   return TOUR.days.map((d, i) => {
-    const h = hotelOn(d.date) || {}, cities = [TOUR.city && TOUR.city.name, h.city];
-    // Подтверждённые в конструкторе места показываем как есть, но без опций (в старых сохранениях они были)
-    const raw = Array.isArray(d.places) ? d.places.filter(p => !p.opt).map(p => ({ name: p.name }))
+    const h = hotelOn(d.date) || {};
+    const cities = [TOUR.city && TOUR.city.name, ...String((TOUR.city && TOUR.city.mapSuffix) || "").split(","), h.city, BASE_CITY].map(s => String(s || "").trim()).filter(Boolean);
+    // Подтверждённые в конструкторе места — без опций и без города/темы дня (в сохранениях до 14.12 они были)
+    const raw = Array.isArray(d.places) ? d.places.filter(p => !p.opt && !PlacesAuto.isCityOrTheme(p.name, cities)).map(p => ({ name: PlacesAuto.upFirst(p.name) }))
       : PlacesAuto.suggest({ title: d.title, items: d.items.map(it => it.opt ? { t: it.t, optKey: it.opt } : { t: it.t }) }, i, n, cities);
-    const area = h.city && !sfx.toLowerCase().includes(h.city.toLowerCase()) ? h.city : "";   // «Париж» уже есть в «Париж, Франция»
+    const town = h.city || BASE_CITY;   // нет города у отеля — город прилёта из дня 1
+    const area = town && !sfx.toLowerCase().includes(town.toLowerCase()) ? town : "";   // «Париж» уже есть в «Париж, Франция»
     const list = raw.map(p => ({ name: p.name, q: [p.name, area, sfx].filter((x, j, arr) => x && arr.indexOf(x) === j).join(", ") }));
     return { d, i, list, past: d.date < today, isToday: d.date === today };
   }).filter(x => x.list.length);

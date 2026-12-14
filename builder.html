@@ -593,7 +593,7 @@ function plSuggest(d) {
   const items = d.items.filter(it => it.t.trim()).map(it => it.opt ? { t: it.t, optKey: it } : { t: it.t });
   // Город тура и город отеля этого дня — не места («Париж» в туре по Парижу), см. places-auto.js
   const date = dayDate(d), h = date ? HOTELS.find(x => x.from && x.from <= date && (!x.to || date < x.to)) : null;
-  return PlacesAuto.suggest({ title: d.title, items }, d.from - 1, programDays(), [val("f-city"), h && h.city]);
+  return PlacesAuto.suggest({ title: d.title, items }, d.from - 1, programDays(), [val("f-city"), h && h.city, PlacesAuto.baseCity(parsed.days)]);
 }
 function plFinal(d) {
   const pl = d.pl || {}, off = new Set(pl.off || []), ren = pl.ren || {};

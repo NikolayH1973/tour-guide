@@ -56,5 +56,12 @@ const PlacesAuto = (() => {
     (day.items || []).forEach(it => { if (it.optKey == null) listNames(it.t).forEach(add); });
     return list;
   }
-  return { suggest, upFirst, shortTitle };
+  /* Город, куда прилетели в день 1 («ДЕНЬ 1. Тель-Авив, Париж» → «Париж») — обычно это город, где живёт группа.
+     Запасной вариант, если в конструкторе не вписан город отеля (14.12: в туре «Париж» города у отеля не было). */
+  function baseCity(days) {
+    const t = days && days[0] && days[0].title;
+    const parts = String(t || "").replace(/^\s*(день|дни)\s*[\d–-]+\s*[.:\-–—]?\s*/i, "").split(/,|\s[–—-]\s|\s\/\s/).map(x => x.trim()).filter(Boolean);
+    return parts.length > 1 ? parts[parts.length - 1] : "";
+  }
+  return { suggest, upFirst, shortTitle, isCityOrTheme, baseCity };
 })();
