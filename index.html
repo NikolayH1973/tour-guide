@@ -842,6 +842,7 @@ loadTrip()
   // Язык интерфейса задаёт тур: «один выезд — один язык»
   .then(data => getJSON("i18n/" + (data.locale || "ru") + ".json").then(dict => [data, dict]))
   .then(([data, dict]) => {
+    if (data.tourType === "self" && dict.selfTrip) Object.assign(dict, dict.selfTrip);   // индивидуальная поездка: «агентство» вместо «гида»
     I18N = dict;
     document.documentElement.lang = data.locale || "ru";
     applyI18n();

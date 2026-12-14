@@ -181,7 +181,10 @@ const signupBtn = (text, cls) => TOUR.signupForm ? `<a class="btn ${cls}" href="
    (supabase/004_tourist_signup.sql), которые отдают ТОЛЬКО его семью. Свою семью приложение
    узнаёт по случайному коду устройства в браузере (не номер телефона и не модель).
    ========================================================= */
-const SU_ON = typeof T_SLUG !== "undefined" && !!T_SLUG && !TOUR.signupForm;
+/* Индивидуальная поездка (14.12): без гида, сборов группы и записи на опции; на связи — агентство.
+   Тексты про гида подменяет словарь selfTrip из i18n (см. index.html). */
+const SELF_TRIP = TOUR.tourType === "self";
+const SU_ON = typeof T_SLUG !== "undefined" && !!T_SLUG && !TOUR.signupForm && !SELF_TRIP;
 const SU_KEY = "su:" + (SU_ON ? T_SLUG : "");
 let SU = store.get(SU_KEY, null) || {};
 SU.draft = SU.draft || { name: "", adults: 2, children: 0, picks: {} };
@@ -454,7 +457,7 @@ function optionsHtml() {
         <div class="place-meta">
           <span>💰 ${esc(optPriceLong(o))}</span>
           ${o.includes ? `<span>${tx("k31", esc(o.includes))}</span>` : ""}
-          ${o.minGroup ? `<span>👪 ${tx("optMin", o.minGroup)}</span>` : ""}
+          ${o.minGroup && !SELF_TRIP ? `<span>👪 ${tx("optMin", o.minGroup)}</span>` : ""}
         </div>
         ${(o.spots || [["", o.q]]).map(([label, q]) => `<div class="btn-row">
           <a class="btn ghost" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}" target="_blank" rel="noopener">${tx("k33", label ? " · " + esc(label) : "")}</a>
@@ -787,7 +790,7 @@ function renderToday() {
     // Сбор в холле/лобби отеля — карта не нужна (14.12). Другое место — ищем вместе с городом тура, иначе Карты ищут по всему миру
     const atHotel = /отел|холл|лобби|ресепш|hotel|lobby|reception/i.test(d.meeting.place || "");
     const mapQ = d.meeting.place && !atHotel ? encodeURIComponent([d.meeting.place, TOUR.city && TOUR.city.mapSuffix].filter(Boolean).join(", ")) : "";
-    const meetCard = idx === 0 && !mt ? "" : `<article class="card now meet-card">
+    const meetCard = SELF_TRIP || (idx === 0 && !mt) ? "" : `<article class="card now meet-card">
         <div class="mc-top"><span class="eyebrow">${tx("k84")}</span>${soon ? `<span class="soon">${soon}</span>` : ""}</div>
         ${mt ? `<span class="mc-time">${esc(mt)}</span>` : ""}
         <p class="mc-place">${placeHtml(d.meeting)}</p>
@@ -804,7 +807,7 @@ function renderToday() {
       </nav>
       <div class="day-head"><span class="eyebrow">${tx("k91", idx + 1, TOUR.days.length, wday(d.date), fmt(d.date))}</span><h2>${esc(d.title)}</h2>${d.lead ? `<p class="day-lead">${esc(d.lead)}</p>` : ""}${wxLine(d.date)}</div>
       ${FL_TEST !== null ? `<p class="pill todo">${tx("k75", legsOf(TOUR.flights.out)[0].no, FL_TEST || tx("k74"))}</p>` : ""}
-      ${idx === 0 ? `<article class="card airport-card"><h3>${tx("rtAirport")}</h3>${airportHtml()}${airportTip()}</article>${flightRouteHtml("out", true)}` : ""}
+      ${idx === 0 ? `${SELF_TRIP ? "" : `<article class="card airport-card"><h3>${tx("rtAirport")}</h3>${airportHtml()}${airportTip()}</article>`}${flightRouteHtml("out", true)}` : ""}
       ${meetCard}
       ${myOptReminder(today)}
       <article class="card">
@@ -814,7 +817,7 @@ function renderToday() {
       </article>
       ${idx === TOUR.days.length - 1 ? flightRouteHtml("back", true) : ""}${/* последний день: сначала план дня, потом рейс домой — как по времени (14.12) */ ""}
       ${next ? `<button type="button" class="card next-card" data-pv="${next.date}"><span class="eyebrow">${today === real ? tx("k85") : tx("k83")} · ${fmt(next.date)} →</span><h3>${esc(next.title)}</h3>
-        <p class="muted small">${tx("k88", next.meeting.time ? esc(next.meeting.time) : esc(waText(next.meeting).replace(tx("k86"), tx("k87"))))}</p></button>` : ""}
+        ${SELF_TRIP ? "" : `<p class="muted small">${tx("k88", next.meeting.time ? esc(next.meeting.time) : esc(waText(next.meeting).replace(tx("k86"), tx("k87"))))}</p>`}</button>` : ""}
       <a class="btn ghost" href="#help">${tx("k92")}</a>
     </div>`;
   } else if (today < TOUR.start) {
@@ -828,11 +831,11 @@ function renderToday() {
         <div><span class="big-num">${n}</span> <span class="muted">${plural(n,tx("k93"),tx("k94"),tx("k95"))}</span></div>
         ${WX && WX.days && WX.days[TOUR.start] ? `<div><span class="small muted">${tx("k96", TOUR.city.prep)}</span>${wxLine(TOUR.start)}</div>` : `<p class="small muted">${TOUR.weatherTease ? esc(TOUR.weatherTease) + " " : ""}${tx("k97")}</p>`}
       </article>
-      <article class="card">
+      ${SELF_TRIP ? "" : `<article class="card">
         <h3>${tx("k103", wday(TOUR.start), fmt(TOUR.start))}</h3>
         ${airportHtml()}
         ${airportTip()}
-      </article>
+      </article>`}
       ${(TOUR.warnings || []).length ? `<article class="card"><h3>${tx("warnTitle")}</h3><ul class="items">${TOUR.warnings.map(w => `<li><span>${esc(w)}</span></li>`).join("")}</ul></article>` : ""}
       ${flightRouteHtml("out", false)}
       <article class="card">
@@ -922,9 +925,9 @@ function renderProgram() {
         </summary>
         <div class="pr-body">
         ${wxLine(d.date, true)}
-        ${i === 0 ? `<div class="trav">${airportRowHtml()}${flightRouteHtml("out", false)}</div>` : ""}
+        ${i === 0 ? `<div class="trav">${SELF_TRIP ? "" : airportRowHtml()}${flightRouteHtml("out", false)}</div>` : ""}
         ${dayItems(d)}
-        ${i === 0 && d.meeting.wa && !d.meeting.time ? ""   /* день вылета: место сбора на месте гид пришлёт — строка лишняя, сбор в аэропорту уже наверху */
+        ${SELF_TRIP || (i === 0 && d.meeting.wa && !d.meeting.time) ? ""   /* день вылета: место сбора на месте гид пришлёт — строка лишняя, сбор в аэропорту уже наверху */
           : `<p class="small muted">${i === 0 ? tx("k114", cap(TOUR.city.prep)) : tx("k84")}: ${d.meeting.time ? esc(d.meeting.time) + " · " : ""}${d.meeting.wa ? esc(waText(d.meeting).replace(tx("k86"), tx("k87"))) : esc(d.meeting.place)}</p>`}
         ${i === TOUR.days.length - 1 && i !== 0 ? `<div class="trav">${flightRouteHtml("back", false)}</div>` : ""}
         <button type="button" class="btn ghost" data-pv-go="${d.date}">${tx("k116")}</button>

@@ -136,6 +136,9 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 .pl-row.off .pl-name { text-decoration: line-through; color: var(--muted); background: var(--bg); }
 .pl-row .pl-sp { width: 20px; flex: none; text-align: center; color: var(--muted); }
 .pl-add { font-size: .85rem; padding: 4px 10px; margin-top: 4px; }
+body.tt-self .group-only { display: none !important; }
+body:not(.tt-self) .self-only { display: none !important; }
+.ttype { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .self-box { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }
 .self-box h3 { margin: 0 0 4px; font-size: 1.05rem; } .self-box h3 .muted { font-weight: 500; }
 .self-row { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; background: #fff; }
@@ -388,6 +391,13 @@ body[data-view="edit"] main { max-width: 1520px; }
   <section class="card step" id="step-trip" hidden>
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">2</span><span class="step-t">Поездка</span><span class="step-s" id="st-trip"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
+      <div class="ttype"><b>Тип поездки</b>
+        <span class="seg-mini" role="group" aria-label="Тип поездки">
+          <button type="button" data-ttype="group" aria-pressed="true">Групповой тур с гидом</button>
+          <button type="button" data-ttype="self" aria-pressed="false">Индивидуальная поездка</button>
+        </span>
+        <input type="hidden" id="f-ttype" value="group"></div>
+      <p class="muted self-only" style="margin-top:0">Индивидуальная: без гида и сборов группы; экскурсии за доплату — по желанию, без записи у гида. Туристам на связи — агентство.</p>
       <div class="grid">
         <label>Название тура<textarea id="f-title" class="grow oneline" rows="1" placeholder="например, Рим и Ватикан"></textarea></label>
         <label>Агентство<input id="f-agency" placeholder="например, Пример-Тур"></label>
@@ -398,11 +408,15 @@ body[data-view="edit"] main { max-width: 1520px; }
         <div class="days-n" id="f-days"></div>
       </div>
       <div id="trip-datewarn"></div>
-      <fieldset><legend>Гид</legend><div class="grid">
+      <fieldset class="self-only"><legend>Кто на связи с туристами в поездке</legend><div class="grid">
+        <label>Имя или название<input id="f-contact-name" placeholder="например, Юлия, агентство «Пример-Тур»"></label>
+        <label>Телефон с WhatsApp (с кодом страны)<input id="f-contact-phone" placeholder="+972 50-000-0000"></label>
+      </div></fieldset>
+      <fieldset class="group-only"><legend>Гид</legend><div class="grid">
         <label>Имя<input id="f-guide"></label>
         <label>Телефон (с кодом страны)<input id="f-guide-phone" placeholder="+972 50-000-0000"></label>
       </div></fieldset>
-      <div class="grid">
+      <div class="grid group-only">
         <label>Сбор в аэропорту — аэропорт и терминал <span class="muted">— коротко, турист видит крупно</span><textarea id="f-airport" class="grow oneline" rows="1" placeholder="Бен-Гурион, терминал 3"></textarea><span class="lead-hint" id="airport-hint"></span></label>
         <label class="wide">Как найти место сбора <span class="muted">— этаж, вход, стойка; мелким шрифтом под адресом</span><textarea id="f-airport-where" class="grow" rows="2" placeholder="3-й этаж, вход № 32. Войдя, слева в 10 метрах — стойка «נקודת מפגש» (точка встречи)."></textarea></label>
         <label>За сколько часов до вылета<input id="f-airport-h" type="number" min="1" max="6" placeholder="3"></label>
@@ -633,7 +647,8 @@ function dayTags(d) {
   if (date && back0 && back0.date === date) tags.push(`<span class="tag fly">✈ вылет домой ${esc(back0.dep)}</span>`);
   const nOpt = d.items.filter(it => it.opt).length;
   if (nOpt) tags.push(`<span class="tag opt">${nOpt} ${pluralRu(nOpt, "опция", "опции", "опций")}</span>`);
-  if (meetMode(d) === "wa") tags.push(`<span class="tag">сбор — в WhatsApp</span>`);
+  if (isSelf()) {}
+  else if (meetMode(d) === "wa") tags.push(`<span class="tag">сбор — в WhatsApp</span>`);
   else if (d.time) tags.push(`<span class="tag">сбор ${esc(d.time)}</span>`);
   else tags.push(`<span class="tag warn">⚠ нет времени сбора</span>`);
   const h = date && HOTELS.find(x => x.name && x.from === date);
@@ -672,7 +687,7 @@ function renderDays() {
     return `<div class="day-open day" data-i="${i}">
       <button type="button" class="day-row inside" data-day="-1" id="dayrow-${i}">${dayHead(d, i)}</button>
       <label class="wide">Название дня<input data-f="title" value="${esc(d.title)}"></label>
-      <div class="meet-box">
+      <div class="meet-box group-only">
         <div class="meet-h"><b>Сбор</b>
           <span class="seg-mini" role="group" aria-label="Сбор">
             <button type="button" data-meet="known" aria-pressed="${meetMode(d) === "known"}">Время и место известны</button>
@@ -833,7 +848,7 @@ function renderOpts() {
           <div class="grid">
             <label>Цена, ${esc(cur)}<input data-of="adult" type="number" min="0" step="any" value="${esc(o.adult != null ? o.adult : "")}"></label>
             <label>Цена для детей до ${esc(val("f-child-age") || "12")} лет, ${esc(cur)} <span class="muted">— такая же, если не менять</span><input data-of="child" type="number" min="0" step="any" value="${esc(o.child != null && o.child !== "" ? o.child : (o.adult != null ? o.adult : ""))}"${o.child != null && o.child !== "" ? "" : ' data-same="1"'}></label>
-            <label>Минимум человек, чтобы экскурсия состоялась <span class="muted">— необязательно</span><input data-of="min" type="number" min="1" step="1" value="${esc(o.min || "")}" placeholder="например, 20"></label>
+            <label class="group-only">Минимум человек, чтобы экскурсия состоялась <span class="muted">— необязательно</span><input data-of="min" type="number" min="1" step="1" value="${esc(o.min || "")}" placeholder="например, 20"></label>
           </div>
           <label>Коротко — одна фраза, чтобы захотелось<textarea data-of="hook" class="grow oneline" rows="1" placeholder="Вечер, который запомнится всей семье">${esc(o.hook || "")}</textarea></label>
           <label>Подробное описание — абзацы через пустую строку<textarea data-of="text" class="grow" rows="4">${esc(o.text || "")}</textarea></label>
@@ -1598,8 +1613,11 @@ function buildTrip() {
   T.city = { name: city, gen: val("f-city-gen") || city, dat: val("f-city-dat") || city, prep: val("f-city-prep") || "в " + city, flag: val("f-flag"), mapSuffix: city };
   T.title = val("f-title") || T.title;
   T.start = start; T.end = end; T.tz = tz;
-  T.eyebrow = [`${fmtDate(start).replace(/^\S+\s/, "")} – ${fmtDate(end).replace(/^\S+\s/, "")}`, val("f-agency"), val("f-guide") && "гид " + val("f-guide")].filter(Boolean).join(" · ");
+  T.eyebrow = [`${fmtDate(start).replace(/^\S+\s/, "")} – ${fmtDate(end).replace(/^\S+\s/, "")}`, val("f-agency"), !isSelf() && val("f-guide") && "гид " + val("f-guide")].filter(Boolean).join(" · ");
   T.guide = { name: val("f-guide"), phone: val("f-guide-phone") };
+  T.tourType = isSelf() ? "self" : "group";
+  // Индивидуальная поездка: «гид» в данных = тот, кто на связи (агентство) — так кнопки WhatsApp в приложении работают без переделок
+  if (isSelf()) T.guide = { name: val("f-contact-name") || val("f-agency"), phone: val("f-contact-phone"), agency: true };
   // Валюта. В trip.json курс хранится как «шекелей за 1 местную» (так считает конвертер)
   const perShekel = parseFloat(val("f-rate").replace(",", "."));
   T.currency = { ...T.currency, symbol: val("f-cur"), code: val("f-cur-code").toUpperCase(), name: val("f-cur-name"),
@@ -1661,7 +1679,7 @@ function buildTrip() {
         date, title: d.title || `День ${n}`,
         lead: n === d.from ? String(d.lead || "").trim() : "",
         text: n === d.from ? String(d.desc || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean) : [],
-        meeting: meetMode(d) === "known" ? { time: d.time || null, place: (d.place || "").trim() || "Холл отеля" } : { time: null, wa: "время и место" },
+        meeting: isSelf() ? { time: null } : meetMode(d) === "known" ? { time: d.time || null, place: (d.place || "").trim() || "Холл отеля" } : { time: null, wa: "время и место" },
         items: items.map(it => {
           if (!it.opt) {
             const r = { t: it.t.trim() };
@@ -1679,7 +1697,7 @@ function buildTrip() {
             hook: (o.hook || "").trim(),
             text: (o.text || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean),
             includes: (o.includes || "").trim(),
-            minGroup: num(o.min),
+            minGroup: isSelf() ? null : num(o.min),
             q: (o.q || "").trim() || title + (val("f-city") ? ", " + val("f-city") : "")
           });
           // «(за дополнительную плату)» из текста убираем: в приложении рядом и так метка «за доплату · $15»
@@ -2291,6 +2309,20 @@ function renderHome() {
     ? `<div class="draft-note"><span>${CURRENT ? "Открыт в редакторе" : "Черновик в этом браузере, не сохранён в базе"}: <b>«${esc(title || "Без названия")}»</b></span><button type="button" data-continue>Продолжить</button></div>` : "";
   if (SESSION) loadTours();
 }
+/* ===== Тип поездки (14.12): групповой тур с гидом / индивидуальная поездка =====
+   Значение — в скрытом поле f-ttype (сохраняется вместе с формой). Для индивидуальной прячем всё «групповое»
+   (гид, сбор, сбор в аэропорту, минимум группы) классом tt-self на body. */
+const isSelf = () => val("f-ttype") === "self";
+function applyTType() {
+  document.body.classList.toggle("tt-self", isSelf());
+  document.querySelectorAll("[data-ttype]").forEach(x => x.setAttribute("aria-pressed", x.dataset.ttype === (isSelf() ? "self" : "group")));
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-ttype]"); if (!t) return;
+  $("f-ttype").value = t.dataset.ttype; applyTType();
+  if (parsed) renderDays();
+  saveSoon(); updateStatus();
+});
 /* ===== Живой предпросмотр (14.12) =====
    Справа телефон с приложением туриста. Это обычная страница приложения (index.html?draft&embed) в «окошке» (iframe):
    конструктор кладёт тур в память браузера (tripDraft — как кнопка «Предпросмотр») и через секунду после
@@ -2339,6 +2371,7 @@ renderLegs("out"); renderLegs("back");
 
 // Основа нового тура — чистый шаблон base.json: интерфейс, чек-лист, настройки «дома». Ни одного города.
 fetch("base.json").then(r => r.json()).then(T => { BASE = T; restore(); markDirty(JSON.stringify(builderState())); renderDbBar();
+    applyTType();
     setView(location.hash === "#edit" ? "edit" : "home");
     // «Новый тур → Заполнить вручную»: сразу к полю «Дней в туре»
     let m = ""; try { m = sessionStorage.getItem("newMode") || ""; sessionStorage.removeItem("newMode"); } catch {}
