@@ -122,6 +122,17 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 .day-t { font-weight: 700; }
 .day-row .seg-chev { margin-left: 0; }
 .day-tags { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+/* Шаг «Места» */
+.pl-day { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: #fff; }
+.pl-h { font-weight: 600; font-size: .9rem; margin-bottom: 6px; }
+.pl-h .muted { font-weight: 400; }
+.pl-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.pl-row input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--accent); margin: 0; }
+.pl-row .pl-name { flex: 1; min-width: 0; margin: 0; padding: 7px 10px; }
+.pl-row.off .pl-name { text-decoration: line-through; color: var(--muted); background: var(--bg); }
+.pl-row .pl-sp { width: 20px; flex: none; text-align: center; color: var(--muted); }
+.pl-add { font-size: .85rem; padding: 4px 10px; margin-top: 4px; }
+.pl-none { color: var(--muted); font-size: .85rem; padding: 2px 0 4px; }
 .tag { font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); white-space: nowrap; }
 .tag.opt { background: #efe7fb; color: var(--opt); } .tag.warn { background: var(--warn-bg); color: var(--warn); }
 .tag.hotel { background: #e3ecfb; color: var(--accent); } .tag.fly { background: #e8f3ec; color: var(--ok); }
@@ -305,8 +316,16 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
     </div>
   </section>
 
+  <section class="card step" id="step-places" hidden>
+    <button type="button" class="step-h" aria-expanded="true"><span class="step-n">8</span><span class="step-t">Места для туристов</span><span class="step-s" id="st-places"></span><span class="chev" aria-hidden="true">⌄</span></button>
+    <div class="step-b">
+      <p class="muted">Туристы видят это во вкладке «Места»: по дням, у каждого места — кнопка «На карте». Места мы нашли сами: в названиях дней, в перечислениях («Экскурсия: собор, дворец, рынок») и в опциях. <b>Снимите галочку</b> с лишнего (город пересадки, «проезжаем»), <b>поправьте название</b>, если нужно, добавьте своё — «+ место».</p>
+      <div id="places-b"></div>
+    </div>
+  </section>
+
   <section class="card step" id="step-extra" hidden>
-    <button type="button" class="step-h" aria-expanded="true"><span class="step-n">8</span><span class="step-t">Условия тура</span><span class="step-s" id="st-extra"></span><span class="chev" aria-hidden="true">⌄</span></button>
+    <button type="button" class="step-h" aria-expanded="true"><span class="step-n">9</span><span class="step-t">Условия тура</span><span class="step-s" id="st-extra"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
       <p class="muted">Туристы видят это в приложении: «Программа» → внизу «Условия тура», оговорки к опциям — во вкладке «Опции». По строке на пункт.</p>
       <div class="grid">
@@ -330,6 +349,7 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 </main>
 
 <script src="sb.js"></script>
+<script src="places-auto.js"></script>
 <script>
 /* =========================================================
    РАЗБОР ТЕКСТА ПРОГРАММЫ
@@ -520,6 +540,56 @@ function optList() {
   (parsed ? parsed.days : []).forEach((d, di) => d.items.forEach((it, k) => { if (it.opt) out.push({ d, di, it, k }); }));
   return out;
 }
+/* =========================================================
+   ШАГ «МЕСТА ДЛЯ ТУРИСТОВ» (14.12). Разбор — общий с приложением (places-auto.js).
+   Что решило агентство, храним у дня поверх разбора: d.pl = { off: [ключи], ren: {ключ: название}, own: [названия] }.
+   Ключ — найденное название в нижнем регистре. Так при правке программы новые места появляются сами,
+   а снятые галочки и переименования не теряются.
+   ========================================================= */
+function plSuggest(d) {
+  normItems(d);
+  const items = d.items.filter(it => it.t.trim()).map(it => it.opt ? { t: it.t, optTitle: (it.o && it.o.title) || optTitle(it.t), optKey: it } : { t: it.t });
+  return PlacesAuto.suggest({ title: d.title, items }, d.from - 1, programDays());
+}
+function plFinal(d) {
+  const pl = d.pl || {}, off = new Set(pl.off || []), ren = pl.ren || {};
+  const auto = plSuggest(d).map(p => { const key = p.name.toLowerCase(); return { ...p, key, on: !off.has(key), shown: ren[key] != null ? ren[key] : p.name }; });
+  const own = (pl.own || []).map((name, j) => ({ name, own: j, on: true, shown: name }));
+  return [...auto, ...own];
+}
+function renderPlacesStep() {
+  if (!parsed || !$("places-b")) return;
+  $("places-b").innerHTML = parsed.days.map((d, k) => {
+    const rows = plFinal(d).map(p => p.own != null
+      ? `<div class="pl-row"><span class="pl-sp">＋</span><input class="pl-name" data-pl-own="${k}|${p.own}" value="${esc(p.shown)}" placeholder="Название места, например: Музей мафии"><button type="button" class="ico" data-pl-del="${k}|${p.own}" title="Удалить" aria-label="Удалить">✕</button></div>`
+      : `<div class="pl-row${p.on ? "" : " off"}"><input type="checkbox" data-pl-on="${k}|${esc(p.key)}" ${p.on ? "checked" : ""} aria-label="Показывать туристам"><input class="pl-name" data-pl-ren="${k}|${esc(p.key)}" value="${esc(p.shown)}" ${p.on ? "" : "disabled"}>${p.optKey ? `<span class="tag opt">опция</span>` : p.city ? `<span class="tag">город</span>` : ""}</div>`).join("");
+    return `<div class="pl-day"><div class="pl-h">${d.from === d.to ? "День " + d.from : "Дни " + d.from + "–" + d.to} <span class="muted">· ${esc(d.title || "")}</span></div>
+      ${rows || `<div class="pl-none">Мест не нашли — день без экскурсий или переезд. Можно добавить своё.</div>`}
+      <button type="button" class="ghost pl-add" data-pl-add="${k}">+ место</button></div>`;
+  }).join("");
+}
+const plOf = v => { const [k, key] = v.split("|"); const d = parsed.days[+k]; d.pl = d.pl || {}; return { d, pl: d.pl, key }; };
+document.addEventListener("change", e => {
+  const c = e.target.closest("[data-pl-on]"); if (!c) return;
+  const { pl, key } = plOf(c.dataset.plOn), off = new Set(pl.off || []);
+  c.checked ? off.delete(key) : off.add(key); pl.off = [...off];
+  renderPlacesStep(); saveSoon();
+});
+document.addEventListener("input", e => {
+  const r = e.target.closest("[data-pl-ren]");
+  if (r) { const { pl, key } = plOf(r.dataset.plRen); pl.ren = pl.ren || {}; const v = r.value; if (v.trim().toLowerCase() === key) delete pl.ren[key]; else pl.ren[key] = v; return; }
+  const o = e.target.closest("[data-pl-own]");
+  if (o) { const { pl, key } = plOf(o.dataset.plOwn); pl.own[+key] = o.value; }
+});
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-pl-add]");
+  if (a) { const d = parsed.days[+a.dataset.plAdd]; d.pl = d.pl || {}; d.pl.own = [...(d.pl.own || []), ""]; renderPlacesStep();
+           const ins = $("places-b").querySelectorAll(`[data-pl-own^="${a.dataset.plAdd}|"]`); if (ins.length) ins[ins.length - 1].focus(); saveSoon(); return; }
+  const x = e.target.closest("[data-pl-del]");
+  if (x) { const { pl, key } = plOf(x.dataset.plDel); pl.own.splice(+key, 1); renderPlacesStep(); saveSoon(); }
+});
+function placesCount() { return parsed ? parsed.days.reduce((s, d) => s + plFinal(d).filter(p => p.on && p.shown.trim()).length, 0) : 0; }
+
 function renderOpts() {
   const list = optList(), cur = optCurSymbol();
   $("opts").innerHTML = !list.length
@@ -1341,6 +1411,7 @@ function buildTrip() {
 
   // Дни: «ДНИ 2–3» превращаются в два дня с одним названием
   T.days = []; T.options = [];
+  const optIdOf = new Map();   // пункт программы (объект) → id карточки опции: нужно для мест-опций
   const num = v => (v === "" || v == null || isNaN(+v) ? null : +v);
   parsed.days.forEach(d => {
     for (let n = d.from; n <= d.to; n++) {
@@ -1361,7 +1432,8 @@ function buildTrip() {
             return r;
           }
           // Опция: пункт дня ссылается на карточку по id (в приложении строка ведёт в описание)
-          const o = it.o || {}, id = `o${T.options.length + 1}`, title = (o.title != null ? o.title : optTitle(it.t)).trim() || optTitle(it.t);
+          const o = it.o || {}, id = `o${T.options.length + 1}`; optIdOf.set(it, id);
+          const title = (o.title != null ? o.title : optTitle(it.t)).trim() || optTitle(it.t);
           const adult = num(o.adult), child = num(o.child);
           T.options.push({
             id, title, date,
@@ -1375,6 +1447,13 @@ function buildTrip() {
           // «(за дополнительную плату)» из текста убираем: в приложении рядом и так метка «за доплату · $15»
           return { t: it.t.replace(/\s*\((?:за\s+)?(?:дополнительную\s+плату|доплату)[^)]*\)/i, "").trim(), opt: id };
         })
+      });
+      // Места дня для вкладки «Места» — ровно то, что агентство оставило в шаге 8
+      T.days[T.days.length - 1].places = n !== d.from ? [] : plFinal(d).filter(p => p.on && p.shown.trim()).map(p => {
+        const r = { name: p.shown.trim() };
+        if (p.city) r.city = true;
+        if (p.optKey && optIdOf.get(p.optKey)) r.opt = optIdOf.get(p.optKey);
+        return r;
       });
     }
   });
@@ -1488,6 +1567,9 @@ function updateStatus() {
   if (!ol.length) setStatus("opts", "later", "нет опций");
   else if (noPrice) setStatus("opts", "warn", `${noPrice} без цены — туристы увидят «цену уточнит гид»`);
   else setStatus("opts", "ok", `${ol.length} ${pluralRu(ol.length, "опция", "опции", "опций")}`);
+  // Места
+  const np = placesCount();
+  setStatus("places", np ? "ok" : "later", np ? `${np} ${pluralRu(np, "место", "места", "мест")}` : "мест не нашли — можно добавить");
   // Условия
   const inc = $("f-included").value.trim(), ninc = $("f-notincluded").value.trim();
   setStatus("extra", inc || ninc ? "ok" : "later", inc || ninc ? "заполнено" : "необязательно");
@@ -1512,6 +1594,7 @@ function saveNow() {
   const state = builderState(), json = JSON.stringify(state);
   try { localStorage.setItem(SAVE_KEY, json); } catch {}
   markDirty(json); renderEditBanner(); growAll();
+  if (!$("places-b").contains(document.activeElement)) renderPlacesStep();   // программа поменялась — места тоже
   updateStatus(); refreshDayTags();
 }
 document.addEventListener("input", saveSoon);
@@ -1539,7 +1622,7 @@ function restore() {
       + (DEP_FOUND ? `<div class="check ok">${esc(DEP_FOUND)}</div>` : "");
     $("checks-card").hidden = false;
     document.querySelectorAll(".step:not(#step-text), #actions").forEach(el => el.hidden = false);
-    renderDays(); renderHotels(); fillEnd();
+    renderDays(); renderHotels(); fillEnd(); renderPlacesStep();
   }
   (st.collapsed || []).forEach(id => { const s = $(id); if (s) { s.classList.add("collapsed"); s.querySelector(".step-h").setAttribute("aria-expanded", "false"); } });
   updateStatus();

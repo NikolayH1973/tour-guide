@@ -1221,49 +1221,23 @@ function locateMe() {
 const NEAR = [["💊", "pharmacy", "nearPharm"], ["🛍", "supermarket", "nearShop"], ["💵", "ATM", "nearAtm"],
               ["💱", "currency exchange", "nearFx"], ["🚻", "public toilet", "nearWc"], ["🍽", "restaurant cafe", "nearFood"]];
 const mapsQ = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
-// Пункт программы → места. Берём первое предложение и убираем «вечером», «затем»…
-// «Обзорная экскурсия: мавзолей, храм» → два места (мавзолей, храм) — общие слова до двоеточия не место.
-// «Целый день в бухте Халонг: круиз…» → «Целый день в бухте Халонг» — само место стоит до двоеточия.
-// Служебные пункты (перелёт, размещение, ужин в отеле, свободное время) — не места.
-const NOT_PLACE = /(вылет|прил[её]т|перел[её]т|трансфер|размещени|заселени|завтрак|ужин в отел|свободн|отдых в отел|возвращени|ночь в |ночлег|встреча с гид|^сбор|переезд|выезд|регистраци|^обед|^ужин|^желающ|^по желанию|^кто захочет)/i;
-const GENERIC = /^(обзорная экскурсия|пешеходная экскурсия|экскурсия|прогулка|поездка|посещение|осмотр|знакомство)(?=[\s:]|$)/i;
-const upFirst = s => s.charAt(0).toUpperCase() + s.slice(1);
-// Строгий фильтр (14.12): место — короткое название, а не фраза из рассказа.
-// Лучше показать меньше, но правильно: длинное или «Сегодня нас ждёт…» — не место.
-const NOT_NAME = /^(сегодня|знакомство|нас ждёт|нас ждет|вас ждёт|вас ждет|мы |вы |день |утро|вечер|после|в этот день|этот день)/i;
-const okName = s => s.length > 2 && s.length <= 50 && !NOT_NAME.test(s) && !NOT_PLACE.test(s);
-const shortTitle = s => String(s || "").split(/\s[—–-]\s/)[0].trim();   // «Секреты древности Сегеста — …» → до тире
-function listNames(t) {
-  const s = String(t || "").split(/\.\s|\.$/)[0].replace(/^(утром|днём|днем|вечером|после обеда|затем|далее)[,:]?\s+/i, "").trim();
-  const head = s.split(":")[0].trim(), tail = s.split(":").slice(1).join(":").trim();
-  if (!tail || !GENERIC.test(head)) return [];
-  return tail.split(/,|\sи\s/).map(x => x.trim()).filter(okName).slice(0, 4).map(upFirst);
-}
-/* Места дня — шаг 1 (14.12). Главный источник — НАЗВАНИЕ ДНЯ: агентство само пишет там места коротко
-   («ДЕНЬ 3. Сегеста, Эриче, Кастельламаре-дель-Гольфо»). Из текста дня берём только перечисления после
-   двоеточия («Обзорная экскурсия: собор, дворец, рынок»), обрывки рассказа больше не берём. Плюс опции. */
-function titlePlaces(d, i) {
-  let parts = String(d.title || "").replace(/^\s*день\s*\d+\s*[.:\-–—]?\s*/i, "")
-    .split(/,|\s[–—-]\s|\s\/\s/).map(x => x.trim().replace(/\.$/, "")).filter(Boolean);
-  // День вылета: «Тель-Авив, Чефалу» → только куда прилетели (Чефалу). День возвращения: «Катания, Тель-Авив» → откуда улетаем.
-  if (i === 0) parts = parts.length > 1 ? parts.slice(-1) : [];
-  else if (i === TOUR.days.length - 1) parts = parts.length > 1 ? parts.slice(0, 1) : [];
-  return parts.filter(x => x.length >= 2 && x.length <= 40 && !NOT_PLACE.test(x) && !NOT_NAME.test(x));
-}
+/* Места дня: разбор — в places-auto.js (общий с конструктором).
+   Если агентство подтвердило места в конструкторе (шаг «Места»), у дня есть d.places — показываем ровно их.
+   Нет d.places (старые туры, примеры) — разбираем программу сами. */
 function progPlaces() {
-  const today = preview || tripToday(), sfx = (TOUR.city && TOUR.city.mapSuffix) || "";
+  const today = preview || tripToday(), sfx = (TOUR.city && TOUR.city.mapSuffix) || "", n = TOUR.days.length;
+  const optById = id => TOUR.options.find(o => o.id === id);
   return TOUR.days.map((d, i) => {
-    const towns = titlePlaces(d, i), area = towns[towns.length - 1] || "";
-    const list = towns.map(name => ({ name, city: true, q: [name, sfx].filter(Boolean).join(", ") }));
-    d.items.forEach(it => {
-      const opt = it.opt && TOUR.options.find(o => o.id === it.opt);
-      const names = opt ? [upFirst(shortTitle(opt.title))].filter(n => n.length > 2 && n.length <= 60) : listNames(it.t);
-      names.forEach(name => {
-        const same = list.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
-        const item = { name, opt, q: [name, area, sfx].filter(Boolean).join(", ") };
-        if (same >= 0) { if (opt) list[same] = item; }     // «Таормина» и в названии дня, и опция → оставляем опцию
-        else list.push(item);
-      });
+    const raw = Array.isArray(d.places)
+      ? d.places.map(p => ({ name: p.name, city: !!p.city, optKey: p.opt || null }))
+      : PlacesAuto.suggest({ title: d.title, items: d.items.map(it => {
+          const o = it.opt && optById(it.opt);
+          return o ? { t: it.t, optTitle: o.title, optKey: o.id } : { t: it.t };
+        }) }, i, n);
+    const towns = raw.filter(p => p.city), area = towns.length ? towns[towns.length - 1].name : "";
+    const list = raw.map(p => {
+      const opt = p.optKey ? optById(p.optKey) : null;
+      return { name: p.name, city: p.city, opt, q: (p.city ? [p.name, sfx] : [p.name, area, sfx]).filter(Boolean).join(", ") };
     });
     return { d, i, list, past: d.date < today, isToday: d.date === today };
   }).filter(x => x.list.length);
