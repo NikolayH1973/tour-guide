@@ -86,8 +86,11 @@ function placeHtml(m) {
 /* Сбор в аэропорту Бен-Гурион: время считаем из времени вылета, чтобы при смене рейса поправить одно место */
 // Рейсы «предварительно», пока нет номеров: время взято из программы агентства, билетов ещё нет.
 // Как только в trip.json появятся номера рейсов, пометки исчезнут сами.
-const flightsPrelim = () => !legsOf(TOUR.flights.out).some(l => /\d/.test(l.no || ""));
+// Рейсы «ещё уточняются» (14.12): известны только направление и даты тура — ни времени, ни номеров.
+const FL_TBD = !!(TOUR.flights && TOUR.flights.tbd);
+const flightsPrelim = () => !FL_TBD && !legsOf(TOUR.flights.out).some(l => /\d/.test(l.no || ""));
 function airportTime() {
+  if (!TOUR.flights.out.dep) return "";                                    // рейсы уточняются — времени ещё нет
   const [hh, mm] = TOUR.flights.out.dep.split(":").map(Number);
   const t = (hh * 60 + mm - TOUR.airport.hoursBefore * 60 + 1440) % 1440;   // +1440: не уйти в минус до полуночи
   return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0");
@@ -96,6 +99,7 @@ function airportTime() {
 //   сбор с 00:00 до 06:00 → «выезжать в ночь со среды на четверг»;
 //   сбор раньше полуночи, а вылет после → сбор накануне вылета.
 function airportTip() {
+  if (!airportTime()) return "";
   const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
   const dep = toMin(TOUR.flights.out.dep), meet = toMin(airportTime());
   const day = new Date(TOUR.start + "T12:00:00Z").getUTCDay();          // 0 — воскресенье
@@ -116,11 +120,11 @@ function airportHtml() {
   const openNow = daysBetween(tripToday(), TOUR.start) <= 1;   // накануне, в день вылета и в поездке — открыто
   return `<details class="meet air-meet"${openNow ? " open" : ""}>
       <summary>
-        <span class="time">${airportTime()}</span>
+        <span class="time">${airportTime() || "⏳"}</span>
         <span class="place">${tx("k21", esc(a.name))}${flightsPrelim() ? ` <span class="muted">(${tx("prelimShort")})</span>` : ""}</span>
         <span class="air-chev" aria-hidden="true">›</span>
       </summary>
-      <span class="small air-more">${where ? where + "<br>" : ""}<span class="muted">${tx("k22", TOUR.home.dat, a.hoursBefore, TOUR.flights.out.dep)}</span></span>
+      <span class="small air-more">${where ? where + "<br>" : ""}<span class="muted">${airportTime() ? tx("k22", TOUR.home.dat, a.hoursBefore, TOUR.flights.out.dep) : tx("flTbdAir")}</span></span>
     </details>
     <div class="btn-row">
       <a class="btn ghost" href="https://waze.com/ul?q=${q}&navigate=yes" target="_blank" rel="noopener">🚗 Waze</a>
@@ -688,12 +692,26 @@ function airportRowHtml() {
   // старые туры: всё в одном поле — первая фраза в строку, остальное в подробности
   const short = where ? name : name.split(/(?<=[.!?])\s/)[0].replace(/[.\s]+$/, "");
   const more = where || name.length > short.length + 2;
-  const head = `<span class="it-time">${airportTime()}</span> ${tx("airMeet")}${flightsPrelim() ? ` <span class="rt-chip prelim">${tx("prelimShort")}</span>` : ""}`;
+  const head = `<span class="it-time">${airportTime() || "⏳"}</span> ${tx("airMeet")}${flightsPrelim() ? ` <span class="rt-chip prelim">${tx("prelimShort")}</span>` : ""}`;
   return more
     ? `<details class="card air-row"><summary><span>${head}<span class="small muted air-short">${esc(short)}</span></span><span class="it-i" aria-hidden="true">ⓘ</span></summary><p>${esc(where || name)}</p></details>`
     : `<div class="card air-row"><span>${head}<span class="small muted air-short">${esc(name)}${TOUR.airport.short ? ", " + esc(TOUR.airport.short) : ""}</span></span></div>`;
 }
+// Заглушка, пока рейсы уточняются: направление, даты тура, заметка агентства. kind: "out" | "back" | "both"
+function flTbdHtml(kind) {
+  const f = TOUR.flights, row = (k, d) => {
+    const route = [d.from, d.to].filter(Boolean).map(esc).join(" → ");
+    return `<li><span><b>${tx(k === "out" ? "flTbdOut" : "flTbdBack")}</b>${route ? " · " + route : ""}<span class="small muted"> · ${wday(d.date)}, ${fmt(d.date)}</span></span></li>`;
+  };
+  const rows = (kind === "back" ? [] : [row("out", f.out)]).concat(kind === "out" ? [] : [row("back", f.back)]);
+  return `<article class="card fl-tbd"><h3>${tx("flTbdTitle")}</h3>
+      <ul class="items">${rows.join("")}</ul>
+      ${f.note && kind !== "back" ? `<p class="tip">${esc(f.note)}</p>` : ""}
+      <p class="small muted" style="margin:0">${tx("flTbdSub")}</p>
+    </article>`;
+}
 function flightRouteHtml(kind, open) {
+  if (FL_TBD) return flTbdHtml(kind);
   const legs = routeLegs(kind);
   if (!legs.length || !legs[0].dep) return "";
   const first = legs[0], last = legs[legs.length - 1], home = TOUR.home.tz;
@@ -837,7 +855,7 @@ function renderToday() {
         ${airportTip()}
       </article>`}
       ${(TOUR.warnings || []).length ? `<article class="card"><h3>${tx("warnTitle")}</h3><ul class="items">${TOUR.warnings.map(w => `<li><span>${esc(w)}</span></li>`).join("")}</ul></article>` : ""}
-      ${flightRouteHtml("out", false)}
+      ${FL_TBD ? flTbdHtml("both") : flightRouteHtml("out", false)}
       <article class="card">
         <h3>${tx("k105", cnt, list.length)}</h3>
         <div class="progress"><i style="width:${Math.round(cnt / list.length * 100)}%"></i></div>

@@ -138,6 +138,10 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 .pl-add { font-size: .85rem; padding: 4px 10px; margin-top: 4px; }
 body.tt-self .group-only { display: none !important; }
 body:not(.tt-self) .self-only { display: none !important; }
+/* Рейсы «ещё уточняются» (14.12): прячем сегменты рейсов, показываем «откуда» и заметку */
+body.fl-tbd #dir-out, body.fl-tbd #dir-back { display: none; }
+body:not(.fl-tbd) .fl-tbd-only { display: none; }
+.tc-warn { color: var(--warn); font-weight: 600; font-size: .85rem; }
 .ttype { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .self-box { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }
 .self-box h3 { margin: 0 0 4px; font-size: 1.05rem; } .self-box h3 .muted { font-weight: 500; }
@@ -428,6 +432,17 @@ body[data-view="edit"] main { max-width: 1520px; }
   <section class="card step" id="step-flights" hidden>
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">3</span><span class="step-t">Рейсы</span><span class="step-s" id="st-flights"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
+      <div class="ttype"><b>Рейсы</b>
+        <span class="seg-mini" role="group" aria-label="Рейсы">
+          <button type="button" data-fl="known" aria-pressed="true">Известны</button>
+          <button type="button" data-fl="tbd" aria-pressed="false">Ещё уточняются</button>
+        </span>
+        <input type="hidden" id="f-fltbd" value=""></div>
+      <div class="fl-tbd-only">
+        <p class="muted" style="margin-top:0">Туристы увидят направление и даты тура и строку «Время и номера рейсов сообщим ближе к вылету». Время сбора в аэропорту тоже будет «сообщим». Когда будут билеты — переключите на «Известны», впишите рейсы и выпустите обновление.</p>
+        <label>Откуда вылет<input id="f-fl-from" placeholder="Тель-Авив"></label>
+        <label>Заметка для туристов — необязательно<input id="f-fl-note" placeholder="Скорее всего утренний вылет, El Al"></label>
+      </div>
       <div class="dir dir-out" id="dir-out"></div>
       <div class="dir dir-back" id="dir-back"></div>
       <label>Сколько лететь — для фразы «… в самолёте — время подготовиться»<input id="f-duration" placeholder="Пять часов"></label>
@@ -1660,11 +1675,20 @@ function buildTrip() {
              via: legs.length > 1 ? legs.slice(0, -1).map(l => l.to).join(", ") : null, legs };
   };
   const tz0 = tz;
+  if (flTbd()) {
+    // Рейсы ещё уточняются: только направление и даты тура. Время вылета пустое (dep ""), номера нет —
+    // приложение покажет «сообщим ближе к вылету», а обратный отсчёт считает дни по дате начала тура.
+    const from = val("f-fl-from"), to = T.city.name;
+    const leg = (a, b, date, tz) => ({ no: "", airline: "", from: a, to: b, dep: "", arr: "", date, at: null, tz, tzName: tzName(tz) });
+    T.flights = { tbd: true, note: val("f-fl-note"), out: leg(from, to, start, home), back: leg(to, from, end, tz0),
+                  durationText: val("f-duration") || T.flights.durationText };
+  } else {
   T.flights = { out: direction("out", start), back: direction("back", end), durationText: val("f-duration") || T.flights.durationText };
   if (!T.flights.out || !T.flights.back) throw new Error("Рейсы: укажите хотя бы время вылета туда и обратно (можно без номеров).");
   for (const dir of ["out", "back"]) {
     const d = T.flights[dir];
     if (d && d.legs && d.legs.some(l => !l.dep)) throw new Error(`Рейсы ${dir === "out" ? "туда" : "обратно"}: укажите время вылета у каждого сегмента.`);
+  }
   }
 
   // Дни: «ДНИ 2–3» превращаются в два дня с одним названием
@@ -1793,14 +1817,15 @@ function updateStatus() {
   const s = val("f-start"), e = tripEnd();
   if (!s) setStatus("trip", "warn", "нет даты начала");
   else if (e < s) setStatus("trip", "warn", "окончание раньше начала");
-  else if (DATEFIX.out) setStatus("trip", "warn", "начало не совпадает с вылетом");
-  else if (DATEFIX.back) setStatus("trip", "warn", "окончание не совпадает с прилётом домой");
+  else if (!flTbd() && DATEFIX.out) setStatus("trip", "warn", "начало не совпадает с вылетом");
+  else if (!flTbd() && DATEFIX.back) setStatus("trip", "warn", "окончание не совпадает с прилётом домой");
   else if (daysBetween(s, e) !== programDays()) setStatus("trip", "warn", `по датам ${daysBetween(s, e)} дн., в программе ${programDays()}`);
   else setStatus("trip", "ok", `${fmtDate(s).replace(/^\S+\s/, "")} – ${fmtDate(e).replace(/^\S+\s/, "")}`);
   // Рейсы
   const has = dir => LEGS[dir].some(l => l.dep);
   const nums = [...LEGS.out, ...LEGS.back].some(l => /\d/.test(l.no || ""));
-  if (!has("out") || !has("back")) setStatus("flights", "warn", `нет времени вылета ${!has("out") ? "туда" : "обратно"}`);
+  if (flTbd()) setStatus("flights", "warn", "уточняются — впишите, когда будут билеты");
+  else if (!has("out") || !has("back")) setStatus("flights", "warn", `нет времени вылета ${!has("out") ? "туда" : "обратно"}`);
   else if (DATEFIX.out) setStatus("flights", "warn", "вылет не в день начала тура");
   else if (DATEFIX.back) setStatus("flights", "warn", "прилёт домой не в последний день тура");
   else if (WARN.out.length || WARN.back.length) setStatus("flights", "warn", (WARN.back[0] || WARN.out[0]).replace(/ — .*$/, "").slice(0, 60));
@@ -1848,7 +1873,7 @@ function builderState() {
 function saveNow() {
   const state = builderState(), json = JSON.stringify(state);
   try { localStorage.setItem(SAVE_KEY, json); } catch {}
-  markDirty(json); renderEditBanner(); growAll();
+  markDirty(json); renderEditBanner(); growAll(); applyFl();
   if (!$("places-b").contains(document.activeElement)) renderPlacesStep();   // программа поменялась — места тоже
   if (typeof lpSoon === "function") lpSoon();
   updateStatus(); refreshDayTags();
@@ -2125,6 +2150,7 @@ function renderTourCards() {
       <div class="tc-top"><span class="tc-chip ${ph}">${PHASE_RU[ph]}</span>${cur ? `<span class="cur-tag">открыт в редакторе</span>` : ""}</div>
       <h3>${esc(t.title || "Без названия")}</h3>
       <p class="muted">${t.start ? fmtDate(t.start) : "даты не указаны"}${t.end ? " – " + fmtDate(t.end) : ""}</p>
+      ${String(t.fltbd) === "true" && ph !== "past" ? `<p class="tc-warn">⚠ Рейсы уточняются</p>` : ""}
       <div class="tc-acts">
         <button type="button" data-open-tour="${t.id}">${cur ? "Продолжить" : "Открыть"}</button>
         <a class="btnlink" href="guide.html?tour=${t.id}">Список гида</a>
@@ -2141,7 +2167,7 @@ function renderTourCards() {
 async function loadTours() {
   if (!SESSION) return;
   try {
-    const all = await db("tours?select=id,slug,status,owner,updated_at,title:data->>title,start:data->>start,end:data->>end&order=updated_at.desc", { headers: { Prefer: "" } });
+    const all = await db("tours?select=id,slug,status,owner,updated_at,title:data->>title,start:data->>start,end:data->>end,fltbd:data->flights->>tbd&order=updated_at.desc", { headers: { Prefer: "" } });
     // База отдаёт и туры, где я назначен гидом (не мой тур) — их здесь не правим, только список гида
     const me = myId(), list = all.filter(t => t.owner === me), asGuide = all.filter(t => t.owner !== me);
     TOURS = list; renderTourCards();
@@ -2323,6 +2349,19 @@ document.addEventListener("click", e => {
   if (parsed) renderDays();
   saveSoon(); updateStatus();
 });
+/* ===== Рейсы «известны / ещё уточняются» (14.12) =====
+   Значение — в скрытом поле f-fltbd ("" или "1"), сохраняется с формой. Сегменты рейсов (LEGS) не стираем:
+   переключили обратно — всё, что было вписано, на месте. */
+const flTbd = () => val("f-fltbd") === "1";
+function applyFl() {
+  document.body.classList.toggle("fl-tbd", flTbd());
+  document.querySelectorAll("[data-fl]").forEach(x => x.setAttribute("aria-pressed", x.dataset.fl === (flTbd() ? "tbd" : "known")));
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-fl]"); if (!t) return;
+  $("f-fltbd").value = t.dataset.fl === "tbd" ? "1" : ""; applyFl();
+  saveSoon(); updateStatus();
+});
 /* ===== Живой предпросмотр (14.12) =====
    Справа телефон с приложением туриста. Это обычная страница приложения (index.html?draft&embed) в «окошке» (iframe):
    конструктор кладёт тур в память браузера (tripDraft — как кнопка «Предпросмотр») и через секунду после
@@ -2371,7 +2410,7 @@ renderLegs("out"); renderLegs("back");
 
 // Основа нового тура — чистый шаблон base.json: интерфейс, чек-лист, настройки «дома». Ни одного города.
 fetch("base.json").then(r => r.json()).then(T => { BASE = T; restore(); markDirty(JSON.stringify(builderState())); renderDbBar();
-    applyTType();
+    applyTType(); applyFl();
     setView(location.hash === "#edit" ? "edit" : "home");
     // «Новый тур → Заполнить вручную»: сразу к полю «Дней в туре»
     let m = ""; try { m = sessionStorage.getItem("newMode") || ""; sessionStorage.removeItem("newMode"); } catch {}
