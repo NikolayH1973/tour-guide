@@ -136,6 +136,10 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 .pl-row.off .pl-name { text-decoration: line-through; color: var(--muted); background: var(--bg); }
 .pl-row .pl-sp { width: 20px; flex: none; text-align: center; color: var(--muted); }
 .pl-add { font-size: .85rem; padding: 4px 10px; margin-top: 4px; }
+.self-box { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.self-box h3 { margin: 0 0 4px; font-size: 1.05rem; } .self-box h3 .muted { font-weight: 500; }
+.self-row { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; background: #fff; }
+.self-row .self-note { flex-basis: 100%; margin: 0 0 0 28px; width: calc(100% - 28px); font-size: .9rem; padding: 7px 10px; }
 .pl-none { color: var(--muted); font-size: .85rem; padding: 2px 0 4px; }
 .tag { font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); white-space: nowrap; }
 .tag.opt { background: #efe7fb; color: var(--opt); } .tag.warn { background: var(--warn-bg); color: var(--warn); }
@@ -473,6 +477,12 @@ body[data-view="edit"] main { max-width: 1520px; }
     <div class="step-b">
       <p class="muted">Туристы видят это во вкладке «Места»: по дням, у каждого места — кнопка «На карте». Места мы нашли сами: в названиях дней и в перечислениях («Экскурсия: собор, дворец, рынок»). Город, где живёт группа, и темы дня («Музеи Парижа») пропускаем, опции здесь не нужны — у них свой экран. <b>Снимите галочку</b> с лишнего (город пересадки, «проезжаем»), <b>поправьте название</b>, если нужно, добавьте своё — «+ место».</p>
       <div id="places-b"></div>
+      <div class="self-box">
+        <h3>Советуем посетить самим <span class="muted">— без привязки к дню</span></h3>
+        <p class="muted">Куда туристу сходить в свободное время: смотровая площадка, рынок, кафе, вечерняя прогулка. Туристы увидят это в «Местах» отдельным разделом. Заметка — по желанию: «вечером красивее», «вход бесплатный в первое воскресенье».</p>
+        <div id="self-b"></div>
+        <button type="button" class="ghost pl-add" id="self-add">+ место</button>
+      </div>
     </div>
   </section>
 
@@ -789,7 +799,27 @@ document.addEventListener("click", e => {
   const x = e.target.closest("[data-pl-del]");
   if (x) { const { pl, key } = plOf(x.dataset.plDel); pl.own.splice(+key, 1); renderPlacesStep(); saveSoon(); }
 });
-function placesCount() { return parsed ? parsed.days.reduce((s, d) => s + plFinal(d).filter(p => p.on && p.shown.trim()).length, 0) : 0; }
+/* Советы «сходите сами» (14.12): места без дня. Храним отдельным списком SELF (а не в parsed —
+   иначе новая вставка программы стёрла бы их), сохраняем вместе с формой. */
+let SELF = [];
+function renderSelf() {
+  if (!$("self-b")) return;
+  $("self-b").innerHTML = SELF.map((p, j) => `<div class="pl-row self-row">
+      <span class="pl-sp">${j + 1}</span>
+      <input class="pl-name" data-self-name="${j}" value="${esc(p.name || "")}" placeholder="Название, например: Монмартр">
+      <button type="button" class="ico" data-self-del="${j}" title="Удалить" aria-label="Удалить">✕</button>
+      <input class="self-note" data-self-note="${j}" value="${esc(p.note || "")}" placeholder="Заметка — необязательно">
+      ${plHintHtml(p.name)}</div>`).join("") || `<div class="pl-none">Пока пусто.</div>`;
+}
+document.addEventListener("input", e => {
+  const n = e.target.closest("[data-self-name]"); if (n) { SELF[+n.dataset.selfName].name = n.value; plHintLive(n); return; }
+  const t = e.target.closest("[data-self-note]"); if (t) SELF[+t.dataset.selfNote].note = t.value;
+});
+document.addEventListener("click", e => {
+  if (e.target.closest("#self-add")) { SELF.push({ name: "", note: "" }); renderSelf(); const i = $("self-b").querySelectorAll("[data-self-name]"); i[i.length - 1].focus(); saveSoon(); return; }
+  const d = e.target.closest("[data-self-del]"); if (d) { SELF.splice(+d.dataset.selfDel, 1); renderSelf(); saveSoon(); }
+});
+function placesCount() { return (parsed ? parsed.days.reduce((s, d) => s + plFinal(d).filter(p => p.on && p.shown.trim()).length, 0) : 0) + SELF.filter(p => (p.name || "").trim()).length; }
 
 function renderOpts() {
   const list = optList(), cur = optCurSymbol();
@@ -1673,6 +1703,8 @@ function buildTrip() {
   T.notIncluded = $("f-notincluded").value.split("\n").map(s => s.trim()).filter(Boolean);
   T.terms = $("f-terms").value.split("\n").map(s => s.trim()).filter(Boolean);
   T.optTerms = $("f-opt-terms").value.split("\n").map(s => s.trim()).filter(Boolean);
+  // «Советуем посетить самим» — места без дня
+  T.selfPlaces = SELF.filter(p => (p.name || "").trim()).map(p => ({ name: p.name.trim(), ...(p.note && p.note.trim() ? { note: p.note.trim() } : {}) }));
   return T;
 }
 
@@ -1792,7 +1824,7 @@ function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 4
 function builderState() {
   const fields = {};
   document.querySelectorAll("main input[id], main textarea[id], main select[id]").forEach(el => { fields[el.id] = el.type === "checkbox" ? el.checked : el.value; });
-  return { v: 1, fields, LEGS, HOTELS, parsed, typed: [...TYPED], touched: [...touched], depFound: DEP_FOUND,
+  return { v: 1, fields, LEGS, HOTELS, SELF, parsed, typed: [...TYPED], touched: [...touched], depFound: DEP_FOUND,
            collapsed: [...document.querySelectorAll(".step.collapsed")].map(s => s.id), autoEnd, openDay: OPEN_DAY };
 }
 function saveNow() {
@@ -1821,6 +1853,7 @@ function restore() {
   (st.touched || []).forEach(id => touched.add(id));
   if (st.LEGS) { LEGS.out = st.LEGS.out; LEGS.back = st.LEGS.back; renderLegs("out"); renderLegs("back"); }
   if (st.HOTELS) { HOTELS.splice(0, HOTELS.length, ...st.HOTELS); }
+  SELF = Array.isArray(st.SELF) ? st.SELF : []; renderSelf();
   if (st.fields && st.fields["f-tz"]) setTz(st.fields["f-tz"]);
   if (st.parsed && st.parsed.days && st.parsed.days.length) {
     parsed = st.parsed; DEP_FOUND = st.depFound || "";
@@ -1905,6 +1938,7 @@ $("example").addEventListener("click", () => {
   TYPED.clear(); touched.clear(); autoEnd = "";
   document.querySelectorAll("main input[id], main textarea[id]").forEach(el => { if (el.type === "checkbox") el.checked = false; else el.value = ""; });
   LEGS.out = [newLeg("out")]; LEGS.back = [newLeg("back")];
+  SELF = []; renderSelf();
   $("src").value = EXAMPLE_TEXT;
   $("parse").click();
   HOTELS.splice(0, HOTELS.length, ...EXAMPLE_HOTELS.map(h => ({ ...h })));
