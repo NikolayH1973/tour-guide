@@ -1248,9 +1248,9 @@ function placesLite() {
   const me = nearMode === "me" || !where;
   if (me && !meLL && meState !== "wait") locateMe();
   // Ищем рядом с координатами, а не просто «аптека»: иначе Google Карты ищут там, где карту смотрели в прошлый раз
-  // У отеля: есть координаты отеля из конструктора — ищем по ним (точнее всего), нет — по названию и адресу
-  const hLL = Array.isArray(h.ll) && h.ll.length === 2 ? `${(+h.ll[0]).toFixed(5)},${(+h.ll[1]).toFixed(5)}` : "";
-  const at = me ? (meLL ? `${meLL.lat.toFixed(5)},${meLL.lng.toFixed(5)}` : "me") : (hLL || where);
+  // У отеля — по названию и адресу отеля (проверено на iPhone). Координаты отеля здесь НЕ используем:
+  // приложение Google Карт на iPhone не понимает «аптека near 37.07,15.28» и ищет рядом с телефоном (14.12).
+  const at = me ? (meLL ? `${meLL.lat.toFixed(5)},${meLL.lng.toFixed(5)}` : "me") : where;
   const near = NEAR.map(([ic, en, key]) => `<a class="near-btn" href="${mapsQ(en + " near " + at)}" target="_blank" rel="noopener">${ic} ${tx(key)}</a>`).join("");
   const meNote = meLL ? tx("nearMeOk") : meState === "wait" ? tx("nearMeWait") : meState === "no" ? tx("nearMeNo") : tx("nearMeHint");
   const days = progPlaces();
