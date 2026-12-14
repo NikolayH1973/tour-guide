@@ -1218,8 +1218,10 @@ function locateMe() {
     () => { meState = "no"; renderPlaces(); },
     { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
 }
-const NEAR = [["💊", "pharmacy", "nearPharm"], ["🛍", "supermarket", "nearShop"], ["💵", "ATM", "nearAtm"],
-              ["💱", "currency exchange", "nearFx"], ["🚻", "public toilet", "nearWc"], ["🍽", "restaurant cafe", "nearFood"]];
+// 9 кнопок — ровная сетка 3×3. «Транспорт»: Карты сами покажут метро, где оно есть, иначе автобус/трамвай (14.12)
+const NEAR = [["💊", "pharmacy", "nearPharm"], ["🏥", "hospital", "nearHosp"], ["🛍", "supermarket", "nearShop"],
+              ["💵", "ATM", "nearAtm"], ["💱", "currency exchange", "nearFx"], ["🚻", "public toilet", "nearWc"],
+              ["🍽", "restaurant cafe", "nearFood"], ["🚇", "public transport station", "nearTransit"], ["🚕", "taxi stand", "nearTaxi"]];
 const mapsQ = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 /* Места дня: разбор — в places-auto.js (общий с конструктором).
    Если агентство подтвердило места в конструкторе (шаг «Места»), у дня есть d.places — показываем ровно их.
@@ -1256,11 +1258,14 @@ const PP_ICONS = [
   ["🌳", /парк|сад\b|сады|заповедн|ботанич/i]];
 const ppIcon = p => (PP_ICONS.find(([, re]) => re.test(p.name)) || [p.city ? "🏙" : "📍"])[0];
 let ppAll = false;
+const transitHref = (from, to) => `https://www.google.com/maps/dir/?api=1${from ? `&origin=${encodeURIComponent(from)}` : ""}&destination=${encodeURIComponent(to)}&travelmode=transit`;
 function ppDayHtml({ d, i, list, past, isToday }) {
+  const h = hotelOn(d.date), from = [h.name, h.address].filter(Boolean).join(", ");
   return `<article class="card pp-day${past ? " past" : ""}${isToday ? " today" : ""}">
     <span class="eyebrow">${past ? `<span class="pp-were">✅ ${tx("ppWere")}</span> · ` : ""}${tx("dayN", i + 1)} · ${wday(d.date)}, ${fmt(d.date)}${isToday ? " · " + tx("prToday") : ""}</span>
     ${list.map(p => `<div class="pp-row"><span class="pp-ic" aria-hidden="true">${ppIcon(p)}</span><span class="pp-name">${p.city ? esc(p.name) : p.opt ? `<a href="#program/opt-${esc(p.opt.id)}" data-go="program/opt-${esc(p.opt.id)}">${esc(p.name)}</a> <span class="dob">${tx("dobOpt")}</span>` : esc(p.name)}</span>
-      <a class="pp-map" href="${mapsQ(p.q)}" target="_blank" rel="noopener">📍 ${tx("onMap")}</a></div>`).join("")}
+      <span class="pp-acts"><a class="pp-map" href="${mapsQ(p.q)}" target="_blank" rel="noopener">📍 ${tx("onMap")}</a>
+      ${p.city || p.opt ? "" : `<a class="pp-map" href="${transitHref(from, p.q)}" target="_blank" rel="noopener">🚇 ${tx("ppRoute")}</a>`}</span></div>`).join("")}
   </article>`;
 }
 function placesLite() {
