@@ -1838,6 +1838,23 @@ function installHtml() {
 function telHref(p) { return "tel:" + String(p || "").replace(/[^\d+]/g, ""); }
 function waHref(p) { return "https://wa.me/" + String(p || "").replace(/\D/g, ""); }
 
+/* Экстренные номера по стране (14.12). Страну берём из флага тура (🇮🇹 → IT).
+   Только номера, в которых уверены; нет страны в списке — блок не показываем (главный контакт — гид). */
+const EU112 = "AT BE BG HR CY CZ DK EE FI FR DE GR HU IS IE IT LV LI LT LU MT NL NO PL PT RO SK SI ES SE CH TR GE AM ME RS AL MK BA MD".split(" ");
+function emergencyNums() {
+  const f = [...String((TOUR.city && TOUR.city.flag) || "")].map(ch => ch.codePointAt(0) - 0x1F1E6);
+  const cc = f.length === 2 && f.every(n => n >= 0 && n < 26) ? String.fromCharCode(65 + f[0], 65 + f[1]) : "";
+  const have = new Set((TOUR.contacts || []).map(c => String(c.phone || "").replace(/\D/g, "")));   // уже есть в «Телефонах» (Лондон: 999) — не повторяем
+  const list = EU112.includes(cc) ? [["112", tx("emAll")]] : ({
+    GB: [["999", tx("emAll")], ["112", tx("emAlso")]], US: [["911", tx("emAll")]], CA: [["911", tx("emAll")]],
+    VN: [["113", tx("emPolice")], ["115", tx("emAmb")]], TH: [["191", tx("emPolice")], ["1669", tx("emAmb")]],
+    JP: [["110", tx("emPolice")], ["119", tx("emAmb")]], CN: [["110", tx("emPolice")], ["120", tx("emAmb")]],
+    AE: [["999", tx("emPolice")], ["998", tx("emAmb")]], AU: [["000", tx("emAll")]], NZ: [["111", tx("emAll")]]
+  })[cc] || [];
+  return list.some(([n]) => have.has(n)) ? [] : list;
+}
+const ICON_WA = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`;
+const ICON_TEL = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2Z"/></svg>`;
 function renderHelp() {
   const h = TOUR.hotel, g = TOUR.guide;
   const all = TOUR.hotels || [];
@@ -1858,7 +1875,7 @@ function renderHelp() {
         ${IS_APPLE ? `<a class="maplink" href="${applePlace(h.name + ", " + h.address)}" target="_blank" rel="noopener">${tx("k317")}</a>` : ""}
       </div>
     </article>`}
-    ${all.length > 1 ? `<details class="card"><summary><b>${tx("hotelsAll", all.length)}</b></summary>
+    ${all.length > 1 ? `<details class="card fold"><summary><b>${tx("hotelsAll", all.length)}</b><span class="chev" aria-hidden="true">›</span></summary>
       <ul class="items">${all.map(x => `<li${x === h ? ' class="today"' : ""}><span><b>${fmt(x.from)} – ${fmt(x.to)}</b>${x.city ? " · " + esc(x.city) : ""}<br>${esc(x.name)}<br><span class="small muted">${esc(x.address || "")}</span></span></li>`).join("")}</ul>
     </details>` : ""}
     <article class="card">
@@ -1866,20 +1883,25 @@ function renderHelp() {
       <div>
         <div class="contact">
           <div><div>${tx("k329", esc(g.name))}</div><div class="num">${g.phone ? esc(g.phone) : tx("k318")}</div></div>
-          ${g.phone ? `<a class="call wa" href="${waHref(g.phone)}" target="_blank" rel="noopener" aria-label="${tx("k319")}">WA</a>` : `<span class="call off" style="min-width:52px;min-height:52px;display:grid;place-items:center;border-radius:50%">…</span>`}
+          ${g.phone ? `<a class="call wa" href="${waHref(g.phone)}" target="_blank" rel="noopener" aria-label="${tx("k319")}">${ICON_WA}</a>` : ""}
         </div>
         ${h.phone ? `<div class="contact">
           <div><div>${tx("k330")}</div><div class="num">${esc(h.phone)}</div></div>
-          <a class="call" href="${telHref(h.phone)}" aria-label="${tx("k320")}">☎</a>
+          <a class="call" href="${telHref(h.phone)}" aria-label="${tx("k320")}">${ICON_TEL}</a>
         </div>` : ""}
         ${TOUR.contacts.map(c => `
         <div class="contact">
           <div><div>${esc(c.label)}</div><div class="num">${esc(c.phone)}${c.note ? " · " + esc(c.note) : ""}</div></div>
-          ${c.wa ? `<a class="call wa" href="${waHref(c.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp">WA</a>`
-                 : `<a class="call" href="${telHref(c.phone)}" aria-label="${tx("k321")}">☎</a>`}
+          ${c.wa ? `<a class="call wa" href="${waHref(c.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp">${ICON_WA}</a>`
+                 : `<a class="call" href="${telHref(c.phone)}" aria-label="${tx("k321")}">${ICON_TEL}</a>`}
         </div>`).join("")}
       </div>
     </article>
+    ${emergencyNums().length ? `<article class="card em-card">
+      <h3>🚨 ${tx("emTitle", TOUR.city.prep)}</h3>
+      <div class="em-row">${emergencyNums().map(([n, label]) => `<a class="em-btn" href="tel:${n}"><b>${n}</b><span>${label}</span></a>`).join("")}</div>
+      <p class="small muted">${tx("emHint")}</p>
+    </article>` : ""}
     <article class="card">
       <h3>${tx("k331")}</h3>
       <ul class="items">
@@ -1887,8 +1909,8 @@ function renderHelp() {
         <li><span>${esc(TOUR.help.backToHotel)}</span></li>
         <li><span>${tx("k333", TOUR.city.prep)}</span></li>
       </ul>
-      <a class="btn ghost" href="#phrases" data-theme-link="street">${tx("k334")}</a>
-      <a class="btn ghost" href="#phrases" data-theme-link="health">${tx("k335")}</a>
+      ${PHRASES_N ? `<a class="btn ghost" href="#phrases" data-theme-link="street">${tx("k334")}</a>
+      <a class="btn ghost" href="#phrases" data-theme-link="health">${tx("k335")}</a>` : ""}
     </article>
     ${TOUR.help.theft.length ? `<article class="card">
       <h3>${tx("k336")}</h3>
@@ -1899,7 +1921,7 @@ function renderHelp() {
       ${TOUR.help.links.map(l => `<a class="btn ghost" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join("")}
       
       
-      <a class="btn ghost" href="#phrases" data-theme-link="theft">${tx("k338")}</a>
+      ${PHRASES_N ? `<a class="btn ghost" href="#phrases" data-theme-link="theft">${tx("k338")}</a>` : ""}
     </article>` : ""}
   </div>`;
 }
@@ -1916,14 +1938,14 @@ function renderTools() {
   $("#v-tools").innerHTML = `<div class="stack">
     ${standalone
       // Приложение уже установлено: инструкция свёрнута — она нужна, чтобы помочь соседу
-      ? `<details class="card"><summary>${tx("k339")} <span class="small muted">${tx("k340")}</span></summary>${installHtml()}</details>`
+      ? `<details class="card fold"><summary><span>${tx("k339")} <span class="small muted">${tx("k340")}</span></span><span class="chev" aria-hidden="true">›</span></summary>${installHtml()}</details>`
       : `<article class="card now">
           <h3>${tx("k341")}</h3>
           <p class="small">${tx("k342")}</p>
           ${installHtml()}
         </article>`}
-    <details class="card guide">
-      <summary>${tx("k345")}</summary>
+    <details class="card guide fold">
+      <summary><b>${tx("k345")}</b><span class="chev" aria-hidden="true">›</span></summary>
       <ul class="items small">
         <li><span>${tx("k347")}</span></li>
         <li><span>${tx("k348", TOUR.days.length, plural(TOUR.days.length, tx("k93"), tx("k94"), tx("k95")))}</span></li>
