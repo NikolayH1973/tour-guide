@@ -139,6 +139,14 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
 .tag.opt { background: #efe7fb; color: var(--opt); } .tag.warn { background: var(--warn-bg); color: var(--warn); }
 .tag.hotel { background: #e3ecfb; color: var(--accent); } .tag.fly { background: #e8f3ec; color: var(--ok); }
 .day-open { background: #fff; border: 2px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.meet-box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 4px 0 10px; background: #fff; }
+.meet-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.seg-mini { display: inline-flex; background: var(--bg); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg-mini button { all: unset; cursor: pointer; font-size: .82rem; padding: 5px 11px; border-radius: 999px; color: var(--muted); }
+.seg-mini button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+.meet-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0 10px; margin-top: 8px; }
+.meet-all { margin-top: 8px; font-size: .82rem; padding: 4px 10px; }
+.warn-t { color: var(--warn); font-weight: 600; }
 .day-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr); gap: 0 10px; }
 .item { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; margin-bottom: 6px; background: #fff; }
 .item.is-opt { border-left: 4px solid var(--opt); }
@@ -305,7 +313,7 @@ legend { font-size:.85rem; font-weight:600; padding:0 6px; }
   <section class="card step" id="step-days" hidden>
     <button type="button" class="step-h" aria-expanded="true"><span class="step-n">6</span><span class="step-t">Программа по дням</span><span class="step-s" id="st-days"></span><span class="chev" aria-hidden="true">⌄</span></button>
     <div class="step-b">
-      <p class="muted legend">Нажмите на день, чтобы раскрыть. Пункты: ⠿ — перетащить, <b>«+ за доплату»</b> — экскурсия, на которую туристы записываются за доплату (<span class="opt">фиолетовая полоска</span>), ✕ — удалить. Сбор можно оставить пустым — туристы увидят «время и место сообщит гид».</p>
+      <p class="muted legend">Нажмите на день, чтобы раскрыть. Пункты: ⠿ — перетащить, <b>«+ за доплату»</b> — экскурсия, на которую туристы записываются за доплату (<span class="opt">фиолетовая полоска</span>), ✕ — удалить. Сбор: «Время и место известны» или «Сообщит гид в WhatsApp»; «Такой же сбор во все дни» — вписать один раз.</p>
       <div id="days"></div>
     </div>
   </section>
@@ -476,7 +484,9 @@ function dayTags(d) {
   if (date && back0 && back0.date === date) tags.push(`<span class="tag fly">✈ вылет домой ${esc(back0.dep)}</span>`);
   const nOpt = d.items.filter(it => it.opt).length;
   if (nOpt) tags.push(`<span class="tag opt">${nOpt} ${pluralRu(nOpt, "опция", "опции", "опций")}</span>`);
-  if (d.time) tags.push(`<span class="tag">сбор ${esc(d.time)}</span>`);
+  if (meetMode(d) === "wa") tags.push(`<span class="tag">сбор — в WhatsApp</span>`);
+  else if (d.time) tags.push(`<span class="tag">сбор ${esc(d.time)}</span>`);
+  else tags.push(`<span class="tag warn">⚠ нет времени сбора</span>`);
   const h = date && HOTELS.find(x => x.name && x.from === date);
   if (h) tags.push(`<span class="tag hotel">🏨 новый отель${h.city ? ": " + esc(h.city) : ""}</span>`);
   if (!d.items.some(it => it.t.trim())) tags.push(`<span class="tag warn">⚠ нет описания</span>`);
@@ -490,6 +500,21 @@ function dayHead(d, i) {
     <span class="day-tags" id="tags-${i}">${dayTags(d)}</span>
     <span class="seg-chev" aria-hidden="true">${i === OPEN_DAY ? "⌃" : "⌄"}</span>`;
 }
+/* Сбор дня (14.12): два явных варианта вместо «пустое поле = сообщит гид».
+   Время по умолчанию НЕ подставляем: забытое «09:00» выглядит как правильное, и группа опоздает. «Холл отеля» — подставляем. */
+const meetMode = d => d.meetMode || (d.time || d.place ? "known" : "wa");
+document.addEventListener("click", e => {
+  const m = e.target.closest("[data-meet]");
+  if (m) { const d = parsed.days[+m.closest(".day-open").dataset.i]; d.meetMode = m.dataset.meet;
+    if (d.meetMode === "known" && !d.place) d.place = "Холл отеля";
+    renderDays(); saveSoon(); return; }
+  const all = e.target.closest("[data-meet-all]");
+  if (all) { const src = parsed.days[+all.dataset.meetAll];
+    if (!confirm(`Поставить во все дни (кроме дня вылета) сбор как в этом дне${meetMode(src) === "known" ? ` (${src.time || "без времени"}, ${src.place || "Холл отеля"})` : " (сообщит гид в WhatsApp)"}?\nВ других днях вписанное заменится — отдельные дни потом можно поправить.`)) return;
+    // День 1 — день вылета: группа собирается в аэропорту (это отдельный блок), сбор «в холле» там не нужен
+    parsed.days.forEach((d, j) => { if (j === 0 && d !== src) return; d.meetMode = meetMode(src); d.time = src.time || ""; d.place = src.place || ""; });
+    renderDays(); saveSoon(); }
+});
 function renderDays() {
   if (!parsed) return;
   parsed.days.forEach(normItems);
@@ -497,10 +522,18 @@ function renderDays() {
     if (i !== OPEN_DAY) return `<button type="button" class="day-row" data-day="${i}" id="dayrow-${i}">${dayHead(d, i)}</button>`;
     return `<div class="day-open day" data-i="${i}">
       <button type="button" class="day-row inside" data-day="-1" id="dayrow-${i}">${dayHead(d, i)}</button>
-      <div class="day-grid">
-        <label>Название дня<input data-f="title" value="${esc(d.title)}"></label>
-        <label>Сбор<input data-f="time" type="time" value="${esc(d.time || "")}"></label>
-        <label>Где сбор<textarea data-f="place" class="grow oneline" rows="1" placeholder="Холл отеля">${esc(d.place || "")}</textarea></label>
+      <label class="wide">Название дня<input data-f="title" value="${esc(d.title)}"></label>
+      <div class="meet-box">
+        <div class="meet-h"><b>Сбор</b>
+          <span class="seg-mini" role="group" aria-label="Сбор">
+            <button type="button" data-meet="known" aria-pressed="${meetMode(d) === "known"}">Время и место известны</button>
+            <button type="button" data-meet="wa" aria-pressed="${meetMode(d) === "wa"}">Сообщит гид в WhatsApp</button>
+          </span></div>
+        ${meetMode(d) === "known" ? `<div class="meet-grid">
+          <label>Время${d.time ? "" : ` <span class="warn-t">— впишите</span>`}<input data-f="time" type="time" value="${esc(d.time || "")}"></label>
+          <label>Где<textarea data-f="place" class="grow oneline" rows="1" placeholder="Холл отеля">${esc(d.place || "")}</textarea></label>
+        </div>` : `<p class="muted small" style="margin:6px 0 0">Туристы увидят: «Время и место сбора гид пришлёт в WhatsApp».</p>`}
+        ${parsed.days.length > 1 ? `<button type="button" class="ghost small meet-all" data-meet-all="${i}">Такой же сбор во все дни</button>` : ""}
       </div>
       <label class="wide">Коротко о дне <span class="muted">— одна строка, турист видит её первой</span>
         <textarea data-f="lead" class="grow oneline" rows="1" maxlength="140" placeholder="Например: Капри — сады Августа и Голубой грот">${esc(d.lead || "")}</textarea>
@@ -693,6 +726,7 @@ document.addEventListener("input", e => {
   const box = e.target.closest(".day-open"); if (!box) return;
   const d = parsed.days[+box.dataset.i];
   if (e.target.dataset.f) { d[e.target.dataset.f] = e.target.value; if (e.target.dataset.f === "title") $("dayrow-" + box.dataset.i).querySelector(".day-t").textContent = e.target.value; }
+  if (e.target.dataset.f === "time") { const w = e.target.closest("label").querySelector(".warn-t"); if (w) w.hidden = !!e.target.value; }
   if (e.target.dataset.it != null) d.items[+e.target.dataset.it].t = e.target.value;
   if (e.target.dataset.iinfo != null) d.items[+e.target.dataset.iinfo].info = e.target.value;
   if (e.target.dataset.itime != null) d.items[+e.target.dataset.itime].time = e.target.value;
@@ -1456,7 +1490,7 @@ function buildTrip() {
         date, title: d.title || `День ${n}`,
         lead: n === d.from ? String(d.lead || "").trim() : "",
         text: n === d.from ? String(d.desc || "").split(/\n\s*\n/).map(s => s.trim()).filter(Boolean) : [],
-        meeting: d.time || d.place ? { time: d.time || null, place: d.place || "" } : { time: null, wa: "время и место" },
+        meeting: meetMode(d) === "known" ? { time: d.time || null, place: (d.place || "").trim() || "Холл отеля" } : { time: null, wa: "время и место" },
         items: items.map(it => {
           if (!it.opt) {
             const r = { t: it.t.trim() };

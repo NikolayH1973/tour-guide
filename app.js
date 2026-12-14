@@ -783,7 +783,9 @@ function renderToday() {
       if (diff > 0 && diff <= 720) soon = diff < 60 ? tx("inMin", diff) : diff % 60 ? tx("inHM", Math.floor(diff / 60), diff % 60) : tx("inH", diff / 60);
       else if (diff <= 0 && diff > -30) soon = tx("meetNow");
     }
-    const mapQ = d.meeting.place ? encodeURIComponent(d.meeting.place) : "";
+    // Сбор в холле/лобби отеля — карта не нужна (14.12). Другое место — ищем вместе с городом тура, иначе Карты ищут по всему миру
+    const atHotel = /отел|холл|лобби|ресепш|hotel|lobby|reception/i.test(d.meeting.place || "");
+    const mapQ = d.meeting.place && !atHotel ? encodeURIComponent([d.meeting.place, TOUR.city && TOUR.city.mapSuffix].filter(Boolean).join(", ")) : "";
     const meetCard = idx === 0 && !mt ? "" : `<article class="card now meet-card">
         <div class="mc-top"><span class="eyebrow">${tx("k84")}</span>${soon ? `<span class="soon">${soon}</span>` : ""}</div>
         ${mt ? `<span class="mc-time">${esc(mt)}</span>` : ""}
