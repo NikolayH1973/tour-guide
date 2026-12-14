@@ -1279,9 +1279,11 @@ function ppDayHtml({ d, i, list, past, isToday }) {
   const h = hotelOn(d.date), from = [h.name, h.address].filter(Boolean).join(", ");
   return `<article class="card pp-day${past ? " past" : ""}${isToday ? " today" : ""}">
     <span class="eyebrow">${past ? `<span class="pp-were">✅ ${tx("ppWere")}</span> · ` : ""}${tx("dayN", i + 1)} · ${wday(d.date)}, ${fmt(d.date)}${isToday ? " · " + tx("prToday") : ""}</span>
-    ${list.map(p => `<div class="pp-row"><span class="pp-ic" aria-hidden="true">${ppIcon(p)}</span><span class="pp-name">${esc(p.name)}</span>
-      <span class="pp-acts"><a class="pp-map" href="${mapsQ(p.q)}" target="_blank" rel="noopener">📍 ${tx("onMap")}</a>
-      <a class="pp-map" href="${transitHref(from, p.q)}" target="_blank" rel="noopener">🚇 ${tx("ppRoute")}</a></span></div>`).join("")}
+    ${list.map(p => `<div class="pp-row"><span class="pp-ic" aria-hidden="true">${ppIcon(p)}</span>
+      <div class="pp-body"><span class="pp-name">${esc(p.name)}</span>
+      <span class="pp-acts">${/* фото — как у опций: поиск картинок Google по названию (ссылка, не встраиваем чужие фото) */ ""}<a class="pp-map" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(p.q)}" target="_blank" rel="noopener">📷 ${tx("ppPhoto")}</a>
+      <a class="pp-map" href="${mapsQ(p.q)}" target="_blank" rel="noopener">📍 ${tx("onMap")}</a>
+      <a class="pp-map" href="${transitHref(from, p.q)}" target="_blank" rel="noopener">🚇 ${tx("ppRoute")}</a></span></div></div>`).join("")}
   </article>`;
 }
 function placesLite() {
