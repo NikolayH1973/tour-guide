@@ -1202,6 +1202,18 @@ function shelves() {
    Б. «Рядом» — кнопки поиска в Google Картах: аптека, супермаркет, банкомат… у отеля или там, где я сейчас;
    А. «Места программы» — собраны из пунктов дней сами; у каждого «На карте». Агентству ничего делать не нужно. */
 let nearMode = "hotel";
+/* «Где я сейчас»: берём координаты телефона сами (спросит разрешение один раз) и подставляем их в поиск.
+   Координаты живут только в памяти страницы — никуда не отправляем и не сохраняем. */
+let meLL = null, meState = "";
+function locateMe() {
+  if (!navigator.geolocation) { meState = "no"; return; }
+  meState = "wait";
+  navigator.geolocation.getCurrentPosition(
+    p => { meLL = { lat: p.coords.latitude, lng: p.coords.longitude }; meState = "ok"; renderPlaces();
+           setTimeout(() => { meLL = null; meState = ""; }, 5 * 60e3); },   // через 5 минут уточним заново
+    () => { meState = "no"; renderPlaces(); },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 });
+}
 const NEAR = [["💊", "pharmacy", "nearPharm"], ["🛍", "supermarket", "nearShop"], ["💵", "ATM", "nearAtm"],
               ["💱", "currency exchange", "nearFx"], ["🚻", "public toilet", "nearWc"], ["🍽", "restaurant cafe", "nearFood"]];
 const mapsQ = q => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
@@ -1233,7 +1245,12 @@ function progPlaces() {
 }
 function placesLite() {
   const h = TOUR.hotel || {}, where = [h.name, h.address].filter(Boolean).join(", ");
-  const near = NEAR.map(([ic, en, key]) => `<a class="near-btn" href="${mapsQ(nearMode === "me" || !where ? en : en + " near " + where)}" target="_blank" rel="noopener">${ic} ${tx(key)}</a>`).join("");
+  const me = nearMode === "me" || !where;
+  if (me && !meLL && meState !== "wait") locateMe();
+  // Ищем рядом с координатами, а не просто «аптека»: иначе Google Карты ищут там, где карту смотрели в прошлый раз
+  const at = me ? (meLL ? `${meLL.lat.toFixed(5)},${meLL.lng.toFixed(5)}` : "me") : where;
+  const near = NEAR.map(([ic, en, key]) => `<a class="near-btn" href="${mapsQ(en + " near " + at)}" target="_blank" rel="noopener">${ic} ${tx(key)}</a>`).join("");
+  const meNote = meLL ? tx("nearMeOk") : meState === "wait" ? tx("nearMeWait") : meState === "no" ? tx("nearMeNo") : tx("nearMeHint");
   const days = progPlaces();
   return `<div class="stack">
     <article class="card">
@@ -1241,7 +1258,7 @@ function placesLite() {
       ${where ? `<div class="seg-tabs seg-small" role="tablist">
         <button type="button" role="tab" data-nearmode="hotel" aria-selected="${nearMode === "hotel"}">${tx("nearHotel")}</button>
         <button type="button" role="tab" data-nearmode="me" aria-selected="${nearMode === "me"}">${tx("nearMe")}</button></div>
-        <p class="small muted">${nearMode === "hotel" ? esc(where) : tx("nearMeHint")}</p>` : `<p class="small muted">${tx("nearMeHint")}</p>`}
+        <p class="small muted">${nearMode === "hotel" ? esc(where) : meNote}</p>` : `<p class="small muted">${meNote}</p>`}
       <div class="near-grid">${near}</div>
     </article>
     ${days.length ? `<section aria-label="${tx("progPlaces")}">
